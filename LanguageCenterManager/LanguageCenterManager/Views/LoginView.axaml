@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LanguageCenterManager.ViewModels"
+             x:Class="LanguageCenterManager.Views.LoginView"
+             x:DataType="vm:LoginViewModel">
+
+    <Grid Background="#0F172A">
+        <Border Background="#FFFFFF" CornerRadius="14" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="32"
+                BoxShadow="0 16 40 0 #40000000">
+            <StackPanel Spacing="14">
+                <StackPanel Spacing="4" HorizontalAlignment="Center" Margin="0,0,0,6">
+                    <TextBlock Text="LG-CM EDU" FontSize="12" FontWeight="Bold" Foreground="#2563EB" HorizontalAlignment="Center" LetterSpacing="1.2" />
+                    <TextBlock Text="Đăng nhập Hệ thống" FontSize="22" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Center" />
+                    <TextBlock Text="Quản lý Hoạt động Đào tạo Trung tâm Ngoại ngữ" FontSize="12.5" Foreground="#64748B" HorizontalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Tên đăng nhập" Classes="fieldLabel" />
+                    <TextBox Text="{Binding Username}" PlaceholderText="Nhập tên đăng nhập..." Padding="10,8" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Mật khẩu" Classes="fieldLabel" />
+                    <TextBox Text="{Binding Password}" PasswordChar="●" PlaceholderText="Nhập mật khẩu..." Padding="10,8" />
+                </StackPanel>
+
+                <Border Background="#FEF2F2" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="8" Padding="10"
+                        IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" TextWrapping="Wrap" FontSize="12.5" />
+                </Border>
+
+                <Button Content="Đăng nhập" Command="{Binding LoginCommand}" HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center" Background="#2563EB" Foreground="White"
+                        FontWeight="SemiBold" FontSize="14" Padding="12,11" CornerRadius="8" Margin="0,4,0,0" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

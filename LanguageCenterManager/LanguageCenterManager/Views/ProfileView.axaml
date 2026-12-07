@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LanguageCenterManager.ViewModels"
+             x:Class="LanguageCenterManager.Views.ProfileView"
+             x:DataType="vm:ProfileViewModel">
+
+    <ScrollViewer Padding="22">
+        <StackPanel Spacing="14" MaxWidth="780" HorizontalAlignment="Left">
+            <Border Background="#DCFCE7" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="8" Padding="12,9" IsVisible="{Binding IsSuccessStatus}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#166534" TextWrapping="Wrap" FontWeight="Medium" />
+            </Border>
+            <Border Background="#FEF2F2" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="8" Padding="12,9" IsVisible="{Binding IsErrorStatus}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#991B1B" TextWrapping="Wrap" FontWeight="Medium" />
+            </Border>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                <Border Classes="card" Grid.Column="0">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Thông tin Cá nhân" Classes="sectionTitle" />
+                        <TextBlock Text="{Binding Username, StringFormat='Tên đăng nhập: {0}'}" FontWeight="SemiBold" Foreground="#0F172A" />
+                        <TextBlock Text="{Binding RoleDisplay, StringFormat='Vai trò: {0}'}" Foreground="#2563EB" FontSize="12.5" Margin="0,0,0,6" />
+                        <TextBlock Text="Họ và tên" Classes="fieldLabel" />
+                        <TextBox Text="{Binding FullName}" />
+                        <TextBlock Text="Email" Classes="fieldLabel" />
+                        <TextBox Text="{Binding Email}" />
+                        <TextBlock Text="Số điện thoại" Classes="fieldLabel" />
+                        <TextBox Text="{Binding Phone}" />
+                        <Button Content="Lưu thông tin" Command="{Binding SaveProfileCommand}" Background="#2563EB" Foreground="White" Padding="14,8" CornerRadius="6" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" Grid.Column="1">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Đổi Mật khẩu" Classes="sectionTitle" />
+                        <TextBlock Text="Mật khẩu hiện tại" Classes="fieldLabel" />
+                        <TextBox Text="{Binding OldPassword}" PasswordChar="●" PlaceholderText="Nhập mật khẩu cũ..." />
+                        <TextBlock Text="Mật khẩu mới" Classes="fieldLabel" />
+                        <TextBox Text="{Binding NewPassword}" PasswordChar="●" PlaceholderText="Nhập mật khẩu mới..." />
+                        <TextBlock Text="Xác nhận mật khẩu mới" Classes="fieldLabel" />
+                        <TextBox Text="{Binding ConfirmPassword}" PasswordChar="●" PlaceholderText="Nhập lại mật khẩu mới..." />
+                        <Button Content="Cập nhật Mật khẩu" Command="{Binding ChangePasswordCommand}" Background="#0F766E" Foreground="White" Padding="14,8" CornerRadius="6" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

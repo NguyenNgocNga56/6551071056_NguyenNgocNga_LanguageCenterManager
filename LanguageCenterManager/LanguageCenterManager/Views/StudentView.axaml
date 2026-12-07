@@ -1,0 +1,132 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LanguageCenterManager.ViewModels"
+             x:Class="LanguageCenterManager.Views.StudentView"
+             x:DataType="vm:StudentViewModel">
+
+    <Grid RowDefinitions="Auto,*" Margin="20">
+        <!-- Toast Banner -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,12" IsVisible="{Binding HasStatus}">
+            <Border Background="#DCFCE7" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="8" Padding="12,9" IsVisible="{Binding IsSuccessStatus}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#166534" TextWrapping="Wrap" FontWeight="Medium" />
+            </Border>
+            <Border Background="#FEF2F2" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="8" Padding="12,9" IsVisible="{Binding IsErrorStatus}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#991B1B" TextWrapping="Wrap" FontWeight="Medium" />
+            </Border>
+        </StackPanel>
+
+        <!-- SECTION 1: SCHEDULE, GRADES & ATTENDANCE -->
+        <Grid Grid.Row="1" RowDefinitions="*,*" RowSpacing="14" IsVisible="{Binding IsStudySection}">
+            <Border Classes="card" Grid.Row="0">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                        <TextBlock Text="Thời khóa biểu &amp; Kết quả Học tập Cá nhân (RB03)" Classes="sectionTitle" Margin="0" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="Làm mới" Command="{Binding RefreshCommand}" Padding="10,5" CornerRadius="6" />
+                    </Grid>
+                    <DataGrid ItemsSource="{Binding MyEnrollments}" AutoGenerateColumns="False" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Mã lớp" Binding="{Binding ClassCode}" Width="95" />
+                            <DataGridTextColumn Header="Khóa học" Binding="{Binding CourseName}" Width="165" />
+                            <DataGridTextColumn Header="Lịch học" Binding="{Binding ScheduleDisplay}" Width="165" />
+                            <DataGridTextColumn Header="Phòng" Binding="{Binding RoomName}" Width="75" />
+                            <DataGridTextColumn Header="Giảng viên" Binding="{Binding TeacherName}" Width="140" />
+                            <DataGridTextColumn Header="Vắng" Binding="{Binding AbsentRateDisplay}" Width="85" />
+                            <DataGridTextColumn Header="Tổng kết" Binding="{Binding FinalScoreDisplay}" Width="80" />
+                            <DataGridTextColumn Header="Kết quả" Binding="{Binding ResultDisplay}" Width="85" />
+                            <DataGridTextColumn Header="Nhận xét GV" Binding="{Binding TeacherComment}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+
+            <Border Classes="card" Grid.Row="1">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Chi tiết Lịch sử Điểm danh" Classes="sectionTitle" />
+                    <DataGrid ItemsSource="{Binding MyAttendances}" AutoGenerateColumns="False" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Buổi số" Binding="{Binding SessionNumber}" Width="80" />
+                            <DataGridTextColumn Header="Ngày học" Binding="{Binding SessionDate}" Width="125" />
+                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="160" />
+                            <DataGridTextColumn Header="Ghi chú" Binding="{Binding Note}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- SECTION 2: TUITION, REGISTER & TRANSFER REQUESTS -->
+        <Grid Grid.Row="1" ColumnDefinitions="1.3*,*" ColumnSpacing="14" IsVisible="{Binding IsTuitionSection}">
+            <Grid Grid.Column="0" RowDefinitions="*,*" RowSpacing="14">
+                <Border Classes="card" Grid.Row="0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Công nợ Học phí" Classes="sectionTitle" />
+                        <DataGrid ItemsSource="{Binding MyEnrollments}" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Lớp" Binding="{Binding ClassName}" Width="165" />
+                                <DataGridTextColumn Header="Phải đóng" Binding="{Binding FinalFee, StringFormat='{}{0:N0} đ'}" Width="115" />
+                                <DataGridTextColumn Header="Đã đóng" Binding="{Binding PaidAmount, StringFormat='{}{0:N0} đ'}" Width="115" />
+                                <DataGridTextColumn Header="Còn nợ" Binding="{Binding RemainingDebt, StringFormat='{}{0:N0} đ'}" Width="115" />
+                                <DataGridTextColumn Header="Tình trạng" Binding="{Binding PaymentStatus}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+
+                <Border Classes="card" Grid.Row="1">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Lịch sử Phiếu thu" Classes="sectionTitle" />
+                        <DataGrid ItemsSource="{Binding MyReceipts}" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Mã phiếu" Binding="{Binding ReceiptCode}" Width="140" />
+                                <DataGridTextColumn Header="Số tiền" Binding="{Binding Amount, StringFormat='{}{0:N0} đ'}" Width="120" />
+                                <DataGridTextColumn Header="Hình thức" Binding="{Binding PaymentMethod}" Width="110" />
+                                <DataGridTextColumn Header="Ngày thu" Binding="{Binding PaymentDate}" Width="140" />
+                                <DataGridTextColumn Header="Trạng thái" Binding="{Binding StatusDisplay}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <ScrollViewer Grid.Column="1">
+                <StackPanel Spacing="14">
+                    <Border Classes="card">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Đăng ký Khóa học đang mở (RB08-RB10)" Classes="sectionTitle" />
+                            <ComboBox ItemsSource="{Binding OpenClasses}" SelectedItem="{Binding SelectedOpenClass}" HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayLabel}" /></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button Content="Đăng ký Ghi danh" Command="{Binding RegisterClassCommand}" Background="#059669" Foreground="White" Padding="14,8" CornerRadius="6" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Yêu cầu Chuyển lớp / Bảo lưu" Classes="sectionTitle" />
+                            <TextBlock Text="Lớp hiện tại" Classes="fieldLabel" />
+                            <ComboBox ItemsSource="{Binding MyEnrollments}" SelectedItem="{Binding SelectedFromEnrollment}" HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding ClassName}" /></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Text="Loại yêu cầu" Classes="fieldLabel" />
+                            <ComboBox ItemsSource="{Binding RequestTypes}" SelectedItem="{Binding RequestType}" HorizontalAlignment="Stretch" />
+                            <TextBlock Text="Lớp muốn chuyển đến" Classes="fieldLabel" />
+                            <ComboBox ItemsSource="{Binding OpenClasses}" SelectedItem="{Binding SelectedTargetClass}" HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayLabel}" /></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Text="Lý do" Classes="fieldLabel" />
+                            <TextBox Text="{Binding RequestReason}" PlaceholderText="Nhập lý do chi tiết..." />
+                            <Button Content="Gửi Yêu cầu" Command="{Binding SubmitRequestCommand}" Background="#2563EB" Foreground="White" Padding="14,8" CornerRadius="6" HorizontalAlignment="Left" />
+                            <DataGrid ItemsSource="{Binding MyRequests}" AutoGenerateColumns="False" IsReadOnly="True" Height="150" Margin="0,6,0,0">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Loại" Binding="{Binding RequestType}" Width="90" />
+                                    <DataGridTextColumn Header="Từ lớp" Binding="{Binding FromClassName}" Width="120" />
+                                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

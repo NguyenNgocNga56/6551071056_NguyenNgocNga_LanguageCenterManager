@@ -1,0 +1,188 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LanguageCenterManager.ViewModels"
+             x:Class="LanguageCenterManager.Views.AdminView"
+             x:DataType="vm:AdminViewModel">
+
+    <Grid RowDefinitions="Auto,*" Margin="20">
+        <!-- Toast Banner -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,12" IsVisible="{Binding HasStatus}">
+            <Border Background="#DCFCE7" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="8" Padding="12,9" IsVisible="{Binding IsSuccessStatus}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#166534" TextWrapping="Wrap" FontWeight="Medium" />
+            </Border>
+            <Border Background="#FEF2F2" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="8" Padding="12,9" IsVisible="{Binding IsErrorStatus}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#991B1B" TextWrapping="Wrap" FontWeight="Medium" />
+            </Border>
+        </StackPanel>
+
+        <!-- SECTION 1: USERS -->
+        <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="12" IsVisible="{Binding IsUsersSection}">
+            <!-- Toolbar -->
+            <Border Classes="card" Grid.Row="0" Padding="12">
+                <Grid ColumnDefinitions="260,*,Auto">
+                    <TextBox Grid.Column="0" Text="{Binding SearchText}" PlaceholderText=" Tìm tài khoản, họ tên, vai trò..." />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                        <Button Content="+ Tạo tài khoản (RB01)" Command="{Binding ToggleCreatePanelCommand}" Background="#2563EB" Foreground="White" Padding="12,7" CornerRadius="6" />
+                        <Button Content="Khóa / Mở khóa (RB02)" Command="{Binding ToggleLockCommand}" Background="#D97706" Foreground="White" Padding="12,7" CornerRadius="6" />
+                        <Button Content="Reset MK (123456)" Command="{Binding ResetPasswordCommand}" Background="#0284C7" Foreground="White" Padding="12,7" CornerRadius="6" />
+                        <Button Content="Làm mới" Command="{Binding RefreshCommand}" Padding="12,7" CornerRadius="6" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                <Border Classes="card" Grid.Column="0">
+                    <DataGrid ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}" AutoGenerateColumns="False" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="55" />
+                            <DataGridTextColumn Header="Tên đăng nhập" Binding="{Binding Username}" Width="140" />
+                            <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="200" />
+                            <DataGridTextColumn Header="Vai trò" Binding="{Binding RoleDisplay}" Width="170" />
+                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding StatusDisplay}" Width="110" />
+                            <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+
+                <!-- Slide-in Create User Panel -->
+                <Border Classes="card" Grid.Column="1" Width="320" IsVisible="{Binding IsCreatePanelOpen}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Tạo Tài khoản mới" Classes="sectionTitle" />
+                        <TextBlock Text="Tên đăng nhập (Duy nhất)" Classes="fieldLabel" />
+                        <TextBox Text="{Binding NewUsername}" PlaceholderText="VD: gv_hoa" />
+                        <TextBlock Text="Mật khẩu" Classes="fieldLabel" />
+                        <TextBox Text="{Binding NewPassword}" PasswordChar="●" />
+                        <TextBlock Text="Họ và tên" Classes="fieldLabel" />
+                        <TextBox Text="{Binding NewFullName}" PlaceholderText="Nhập họ tên..." />
+                        <TextBlock Text="Email" Classes="fieldLabel" />
+                        <TextBox Text="{Binding NewEmail}" PlaceholderText="email@center.edu.vn" />
+                        <TextBlock Text="Số điện thoại" Classes="fieldLabel" />
+                        <TextBox Text="{Binding NewPhone}" />
+                        <TextBlock Text="Vai trò" Classes="fieldLabel" />
+                        <ComboBox ItemsSource="{Binding RolesList}" SelectedItem="{Binding NewRole}" HorizontalAlignment="Stretch" />
+                        <Button Content="Lưu Tài khoản" Command="{Binding CreateUserCommand}" Background="#059669" Foreground="White"
+                                Padding="12,9" CornerRadius="6" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- SECTION 2: AUDIT LOGS (3 phần: Tìm kiếm / Danh sách / Chi tiết dòng đang chọn) -->
+        <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="12" IsVisible="{Binding IsLogsSection}">
+            <!-- Phần 1: Tìm kiếm -->
+            <Border Classes="card" Grid.Row="0" Padding="12">
+                <Grid ColumnDefinitions="320,*,Auto">
+                    <TextBox Grid.Column="0" Text="{Binding SearchText}" PlaceholderText="🔍 Lọc theo tài khoản, hành động, chi tiết..." />
+                    <Button Grid.Column="2" Content="Tải lại Nhật ký" Command="{Binding RefreshCommand}" Padding="12,7" CornerRadius="6" />
+                </Grid>
+            </Border>
+
+            <!-- Phần 2: Danh sách Nhật ký -->
+            <Border Classes="card" Grid.Row="1">
+                <DataGrid ItemsSource="{Binding AuditLogs}" SelectedItem="{Binding SelectedAuditLog}" AutoGenerateColumns="False" IsReadOnly="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Thời gian" Binding="{Binding CreatedAt}" Width="155" />
+                        <DataGridTextColumn Header="Tài khoản" Binding="{Binding Username}" Width="115" />
+                        <DataGridTextColumn Header="Vai trò" Binding="{Binding UserRole}" Width="95" />
+                        <DataGridTextColumn Header="Hành động" Binding="{Binding Action}" Width="155" />
+                        <DataGridTextColumn Header="Đối tượng" Binding="{Binding EntityType}" Width="110" />
+                        <DataGridTextColumn Header="Mã ĐT" Binding="{Binding EntityId}" Width="120" />
+                        <DataGridTextColumn Header="Chi tiết" Binding="{Binding Details}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- Phần 3: Chi tiết dòng được chọn -->
+            <Border Classes="card" Grid.Row="2" Padding="16">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Chi tiết Nhật ký đã chọn" Classes="sectionTitle" Margin="0,0,0,4" />
+                    <TextBlock Text="Nhấp vào một dòng trong bảng trên để xem đầy đủ thông tin chi tiết."
+                               Foreground="#64748B" FontSize="12.5"
+                               IsVisible="{Binding !HasSelectedAuditLog}" />
+                    <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="8"
+                          IsVisible="{Binding HasSelectedAuditLog}">
+                        <StackPanel Grid.Row="0" Grid.Column="0">
+                            <TextBlock Text="Thời gian thực hiện" Classes="fieldLabel" />
+                            <TextBlock Text="{Binding SelectedAuditLog.CreatedAt}" FontWeight="SemiBold" Foreground="#0F172A" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="1">
+                            <TextBlock Text="Tài khoản / Vai trò" Classes="fieldLabel" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding SelectedAuditLog.Username}" FontWeight="SemiBold" Foreground="#2563EB" />
+                                <TextBlock Text="{Binding SelectedAuditLog.UserRole, StringFormat='({0})'}" Foreground="#475569" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="2">
+                            <TextBlock Text="Hành động" Classes="fieldLabel" />
+                            <TextBlock Text="{Binding SelectedAuditLog.Action}" FontWeight="SemiBold" Foreground="#059669" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="0">
+                            <TextBlock Text="Loại đối tượng" Classes="fieldLabel" />
+                            <TextBlock Text="{Binding SelectedAuditLog.EntityType}" FontWeight="Medium" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2">
+                            <TextBlock Text="Mã đối tượng" Classes="fieldLabel" />
+                            <TextBlock Text="{Binding SelectedAuditLog.EntityId}" FontWeight="Medium" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3">
+                            <TextBlock Text="Nội dung chi tiết" Classes="fieldLabel" />
+                            <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                                <TextBlock Text="{Binding SelectedAuditLog.Details}" TextWrapping="Wrap" Foreground="#0F172A" FontSize="13" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- SECTION 3: CONFIG & BACKUP -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="16" IsVisible="{Binding IsConfigSection}">
+            <Border Classes="card" Grid.Column="0" VerticalAlignment="Top">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Cấu hình Trung tâm &amp; Quy định Chung" Classes="sectionTitle" />
+                    <TextBlock Text="Tên trung tâm" Classes="fieldLabel" />
+                    <TextBox Text="{Binding CenterName}" />
+                    <TextBlock Text="Địa chỉ" Classes="fieldLabel" />
+                    <TextBox Text="{Binding Address}" />
+                    <TextBlock Text="Số điện thoại" Classes="fieldLabel" />
+                    <TextBox Text="{Binding Phone}" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10" Margin="0,4,0,0">
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Sĩ số mặc định" Classes="fieldLabel" />
+                            <NumericUpDown Value="{Binding DefaultMaxStudents}" Minimum="1" Maximum="100" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Điểm đạt (RB16)" Classes="fieldLabel" />
+                            <NumericUpDown Value="{Binding PassingScore}" Minimum="0" Maximum="10" Increment="0.5" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Vắng tối đa % (RB16)" Classes="fieldLabel" />
+                            <NumericUpDown Value="{Binding MaxAbsentPercent}" Minimum="0" Maximum="100" Increment="5" />
+                        </StackPanel>
+                    </Grid>
+                    <Button Content="Lưu Cấu hình" Command="{Binding SaveConfigCommand}" Background="#2563EB" Foreground="White" Padding="14,9" CornerRadius="6" Margin="0,10,0,0" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card" Grid.Column="1" VerticalAlignment="Top">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Xuất &amp; Sao lưu Dữ liệu (.XML / .PDF)" Classes="sectionTitle" />
+                    <TextBlock Text="Thư mục lưu file xuất ra" Classes="fieldLabel" />
+                    <TextBox Text="{Binding BackupFolder}" />
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                        <Button Content="Xuất file .XML" Command="{Binding ExportXmlCommand}" Background="#059669" Foreground="White" Padding="16,9" CornerRadius="6" FontWeight="SemiBold" />
+                        <Button Content="Xuất file .PDF" Command="{Binding ExportPdfCommand}" Background="#2563EB" Foreground="White" Padding="16,9" CornerRadius="6" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <Border Background="#F8FAFC" CornerRadius="6" Padding="10" Margin="0,6,0,0">
+                        <TextBlock Text="• Xuất .XML: Kết xuất toàn bộ các bảng dữ liệu (Tài khoản, Khóa học, Lớp, Học viên, Học phí, Điểm danh, Audit Log) ra file XML ;
+                         
+                        • Xuất .PDF: Kết xuất báo cáo tổng hợp tình hình lớp học, học phí và nhật ký hệ thống ra file PDF."
+                                   TextWrapping="Wrap" Foreground="#64748B" FontSize="12" />
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

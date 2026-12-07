@@ -1,0 +1,72 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:LanguageCenterManager.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="760"
+        Width="1280" Height="760" MinWidth="960" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        x:Class="LanguageCenterManager.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Background="#F8FAFC"
+        Title="Language Center Manager">
+
+    <Grid ColumnDefinitions="Auto,*">
+        <!-- Left Sidebar (Visible when logged in) -->
+        <Border Grid.Column="0" Width="236" Background="#0F172A" IsVisible="{Binding IsLoggedIn}">
+            <DockPanel>
+                <!-- Brand -->
+                <StackPanel DockPanel.Dock="Top" Margin="18,18,18,12" Spacing="4">
+                    <TextBlock Text="LG-CM EDU" Foreground="#38BDF8" FontWeight="Bold" FontSize="15" LetterSpacing="0.8" />
+                    <TextBlock Text="Quản lý Trung tâm Ngoại ngữ" Foreground="#94A3B8" FontSize="11" />
+                </StackPanel>
+
+                <!-- User Profile Card -->
+                <Border DockPanel.Dock="Top" Background="#1E293B" CornerRadius="8" Margin="12,4,12,12" Padding="12,10">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="{Binding UserNameDisplay}" Foreground="White" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding UserRoleDisplay}" Foreground="#38BDF8" FontSize="11" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Bottom Actions -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="12,8,12,14" Spacing="6">
+                    <Separator Background="#1E293B" Margin="0,0,0,4" />
+                    <Button Content="  Tài khoản cá nhân" Command="{Binding OpenProfileCommand}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Background="#1E293B" Foreground="#E2E8F0" Padding="12,9" CornerRadius="7" />
+                    <Button Content="  Đăng xuất" Command="{Binding LogoutCommand}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Background="#7F1D1D" Foreground="#FEE2E2" Padding="12,9" CornerRadius="7" />
+                </StackPanel>
+
+                <!-- Navigation Menu -->
+                <ListBox Classes="sidebarNav" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNavItem}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:NavItem">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <TextBlock Text="{Binding Icon}" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" FontSize="13" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Workspace -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,*">
+            <!-- Top Section Header (when logged in) -->
+            <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1"
+                    Padding="22,13" IsVisible="{Binding IsLoggedIn}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding HeaderTitle}" FontSize="18" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Content -->
+            <ContentControl Grid.Row="1" Content="{Binding CurrentViewModel}" />
+        </Grid>
+    </Grid>
+</Window>

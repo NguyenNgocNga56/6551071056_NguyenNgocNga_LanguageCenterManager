@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LanguageCenterManager.ViewModels"
+             x:Class="LanguageCenterManager.Views.TeacherView"
+             x:DataType="vm:TeacherViewModel">
+
+    <Grid RowDefinitions="Auto,*" Margin="20">
+        <!-- Toast Banner -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,12" IsVisible="{Binding HasStatus}">
+            <Border Background="#DCFCE7" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="8" Padding="12,9" IsVisible="{Binding IsSuccessStatus}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#166534" TextWrapping="Wrap" FontWeight="Medium" />
+            </Border>
+            <Border Background="#FEF2F2" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="8" Padding="12,9" IsVisible="{Binding IsErrorStatus}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#991B1B" TextWrapping="Wrap" FontWeight="Medium" />
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="320,*" ColumnSpacing="14">
+            <!-- Left: Assigned Classes (RB03) -->
+            <Border Classes="card" Grid.Column="0">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                        <TextBlock Text="Lớp Phụ trách (RB03)" Classes="sectionTitle" Margin="0" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="Làm mới" Command="{Binding RefreshCommand}" Padding="10,5" CornerRadius="6" FontSize="12" />
+                    </Grid>
+                    <DataGrid ItemsSource="{Binding MyClasses}" SelectedItem="{Binding SelectedClass}" AutoGenerateColumns="False" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Mã lớp" Binding="{Binding Code}" Width="90" />
+                            <DataGridTextColumn Header="Lịch học" Binding="{Binding ScheduleDisplay}" Width="135" />
+                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+
+            <!-- Right: Section 1 - Attendance -->
+            <Border Classes="card" Grid.Column="1" IsVisible="{Binding IsAttendanceSection}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+                        <Border Background="#FEF2F2" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="6" Padding="10" IsVisible="{Binding IsClassLocked}">
+                            <TextBlock Text="[RB15] Lớp học này đã kết thúc. Hệ thống đã khóa chức năng điểm danh và sửa điểm." Foreground="#B91C1C" FontWeight="SemiBold" FontSize="12.5" />
+                        </Border>
+                        <Grid ColumnDefinitions="Auto,110,Auto,Auto,*,Auto" ColumnSpacing="10">
+                            <TextBlock Grid.Column="0" Text="Buổi thứ:" VerticalAlignment="Center" FontWeight="Medium" />
+                            <NumericUpDown Grid.Column="1" Value="{Binding SessionNumber}" Minimum="1" Maximum="60" />
+                            <TextBlock Grid.Column="2" Text="Ngày:" VerticalAlignment="Center" FontWeight="Medium" />
+                            <DatePicker Grid.Column="3" SelectedDate="{Binding SessionDate}" />
+                            <Button Grid.Column="5" Content="Lưu Điểm danh" Command="{Binding SaveAttendanceCommand}" IsEnabled="{Binding IsClassEditable}"
+                                    Background="#059669" Foreground="White" Padding="16,8" CornerRadius="6" FontWeight="SemiBold" />
+                        </Grid>
+                    </StackPanel>
+
+                    <DataGrid ItemsSource="{Binding AttendanceRows}" AutoGenerateColumns="False" IsEnabled="{Binding IsClassEditable}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Mã HV" Binding="{Binding StudentCode}" IsReadOnly="True" Width="90" />
+                            <DataGridTextColumn Header="Họ và tên" Binding="{Binding StudentName}" IsReadOnly="True" Width="190" />
+                            <DataGridTemplateColumn Header="Trạng thái chuyên cần" Width="180">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox ItemsSource="{Binding $parent[UserControl].((vm:TeacherViewModel)DataContext).AttendanceStatuses}"
+                                                  SelectedItem="{Binding Status, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Ghi chú" Binding="{Binding Note, Mode=TwoWay}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+
+            <!-- Right: Section 2 - Grading -->
+            <Grid Grid.Column="1" RowDefinitions="*,Auto" RowSpacing="12" IsVisible="{Binding IsGradingSection}">
+                <Border Classes="card" Grid.Row="0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Bảng điểm Học viên (Chọn học viên để nhập điểm)" Classes="sectionTitle" />
+                        <DataGrid ItemsSource="{Binding ClassEnrollments}" SelectedItem="{Binding SelectedEnrollment}" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Mã HV" Binding="{Binding StudentCode}" Width="75" />
+                                <DataGridTextColumn Header="Học viên" Binding="{Binding StudentName}" Width="150" />
+                                <DataGridTextColumn Header="GK" Binding="{Binding MidtermScore}" Width="55" />
+                                <DataGridTextColumn Header="CK" Binding="{Binding FinalExamScore}" Width="55" />
+                                <DataGridTextColumn Header="Nghe" Binding="{Binding ListeningScore}" Width="55" />
+                                <DataGridTextColumn Header="Nói" Binding="{Binding SpeakingScore}" Width="55" />
+                                <DataGridTextColumn Header="Đọc" Binding="{Binding ReadingScore}" Width="55" />
+                                <DataGridTextColumn Header="Viết" Binding="{Binding WritingScore}" Width="55" />
+                                <DataGridTextColumn Header="Tổng kết" Binding="{Binding FinalScoreDisplay}" Width="80" />
+                                <DataGridTextColumn Header="Vắng" Binding="{Binding AbsentRateDisplay}" Width="85" />
+                                <DataGridTextColumn Header="Kết quả" Binding="{Binding ResultDisplay}" Width="85" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+
+                <Border Classes="card" Grid.Row="1">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Nhập Điểm (Thang 0 - 10 | RB14) &amp; Đánh giá (RB16)" Classes="sectionTitle" Margin="0" />
+                        <Grid ColumnDefinitions="*,*,*,*,*,*" ColumnSpacing="8">
+                            <StackPanel Grid.Column="0"><TextBlock Text="Giữa kỳ (40%)" Classes="fieldLabel" /><TextBox Text="{Binding MidtermStr}" IsEnabled="{Binding IsClassEditable}" /></StackPanel>
+                            <StackPanel Grid.Column="1"><TextBlock Text="Cuối kỳ (60%)" Classes="fieldLabel" /><TextBox Text="{Binding FinalExamStr}" IsEnabled="{Binding IsClassEditable}" /></StackPanel>
+                            <StackPanel Grid.Column="2"><TextBlock Text="Nghe" Classes="fieldLabel" /><TextBox Text="{Binding ListeningStr}" IsEnabled="{Binding IsClassEditable}" /></StackPanel>
+                            <StackPanel Grid.Column="3"><TextBlock Text="Nói" Classes="fieldLabel" /><TextBox Text="{Binding SpeakingStr}" IsEnabled="{Binding IsClassEditable}" /></StackPanel>
+                            <StackPanel Grid.Column="4"><TextBlock Text="Đọc" Classes="fieldLabel" /><TextBox Text="{Binding ReadingStr}" IsEnabled="{Binding IsClassEditable}" /></StackPanel>
+                            <StackPanel Grid.Column="5"><TextBlock Text="Viết" Classes="fieldLabel" /><TextBox Text="{Binding WritingStr}" IsEnabled="{Binding IsClassEditable}" /></StackPanel>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <TextBox Grid.Column="0" Text="{Binding TeacherComment}" PlaceholderText="Nhận xét của giảng viên..." IsEnabled="{Binding IsClassEditable}" />
+                            <Button Grid.Column="1" Content="Lưu Điểm &amp; Xét Đạt/Rớt" Command="{Binding SaveGradesCommand}" IsEnabled="{Binding IsClassEditable}"
+                                    Background="#2563EB" Foreground="White" Padding="16,8" CornerRadius="6" FontWeight="SemiBold" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
