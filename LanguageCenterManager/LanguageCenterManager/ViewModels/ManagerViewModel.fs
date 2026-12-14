@@ -621,24 +621,36 @@ type ManagerViewModel(currentUser: UserAccount) as this =
             if obj.ReferenceEquals(selectedReceipt, null) then
                 this.SetStatus(&statusMessage, &isErrorStatus, "Vui lòng chọn phiếu thu để xuất PDF.", true)
             else
-                let dir = Path.Combine(AppContext.BaseDirectory, "exports")
-                if not (Directory.Exists dir) then Directory.CreateDirectory(dir) |> ignore
-                let filePath = Path.Combine(dir, sprintf "%s.pdf" selectedReceipt.ReceiptCode)
-                let cfg = BusinessService.getSystemConfig()
-                match ExportService.exportReceiptToPdf selectedReceipt cfg filePath with
-                | Ok msg -> this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
-                | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+                async {
+                    let defaultName = sprintf "%s.pdf" selectedReceipt.ReceiptCode
+                    let! pathOpt = FilePickerService.pickSaveFileAsync "Lưu Biên lai PDF" defaultName "PDF Files" [ "*.pdf" ]
+                    match pathOpt with
+                    | None -> ()
+                    | Some filePath ->
+                        let cfg = BusinessService.getSystemConfig()
+                        match ExportService.exportReceiptToPdf selectedReceipt cfg filePath with
+                        | Ok msg ->
+                            FilePickerService.openWithDefaultApp filePath
+                            this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
+                        | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+                } |> Async.StartImmediate
         )
 
     member _.ExportExcelReportCommand =
         ActionCommand(fun _ ->
-            let dir = Path.Combine(AppContext.BaseDirectory, "exports")
-            if not (Directory.Exists dir) then Directory.CreateDirectory(dir) |> ignore
-            let filePath = Path.Combine(dir, sprintf "BaoCaoDoanhThu_%s.xlsx" (DateTime.Now.ToString("yyyyMMdd_HHmmss")))
-            let rows = revenueRows |> Seq.toList
-            match ExportService.exportReportToExcel rows filePath with
-            | Ok msg -> this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
-            | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+            async {
+                let defaultName = sprintf "BaoCaoDoanhThu_%s.xlsx" (DateTime.Now.ToString("yyyyMMdd_HHmmss"))
+                let! pathOpt = FilePickerService.pickSaveFileAsync "Lưu Báo cáo Excel" defaultName "Excel Workbook" [ "*.xlsx" ]
+                match pathOpt with
+                | None -> ()
+                | Some filePath ->
+                    let rows = revenueRows |> Seq.toList
+                    match ExportService.exportReportToExcel rows filePath with
+                    | Ok msg ->
+                        FilePickerService.openWithDefaultApp filePath
+                        this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
+                    | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+            } |> Async.StartImmediate
         )
 
     member _.ApproveTransferCommand =

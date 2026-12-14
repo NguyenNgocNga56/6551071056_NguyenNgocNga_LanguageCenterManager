@@ -12,10 +12,12 @@ open LanguageCenterManager.Models
 
 module ExportService =
 
-    do QuestPDF.Settings.License <- LicenseType.Community
+    let private ensureLicense () =
+        QuestPDF.Settings.License <- LicenseType.Community
 
     let exportReceiptToPdf (receipt: PaymentReceipt) (config: SystemConfig) (outputPath: string) : Result<string, string> =
         try
+            ensureLicense()
             let doc =
                 Document.Create(fun container ->
                     container.Page(fun page ->
@@ -24,8 +26,14 @@ module ExportService =
                         page.DefaultTextStyle(fun x -> x.FontSize(11f))
 
                         page.Header().Column(fun col ->
-                            col.Item().Text(config.CenterName).Bold().FontSize(15f).FontColor(Colors.Blue.Darken2) |> ignore
-                            col.Item().Text(sprintf "Địa chỉ: %s  |  ĐT: %s" config.Address config.Phone).FontSize(9f).FontColor(Colors.Grey.Darken1) |> ignore
+                            col.Item().Row(fun row ->
+                                if not (String.IsNullOrWhiteSpace config.LogoPath) && File.Exists config.LogoPath then
+                                    row.ConstantItem(52f).PaddingRight(10f).Image(config.LogoPath) |> ignore
+                                row.RelativeItem().Column(fun c ->
+                                    c.Item().Text(config.CenterName).Bold().FontSize(15f).FontColor(Colors.Blue.Darken2) |> ignore
+                                    c.Item().Text(sprintf "Địa chỉ: %s  |  ĐT: %s" config.Address config.Phone).FontSize(9f).FontColor(Colors.Grey.Darken1) |> ignore
+                                )
+                            )
                             col.Item().PaddingTop(8f).AlignCenter().Text("BIÊN LAI THU HỌC PHÍ").Bold().FontSize(16f) |> ignore
                             col.Item().AlignCenter().Text(sprintf "Mã phiếu: %s  -  Ngày: %s" receipt.ReceiptCode receipt.PaymentDate).FontSize(10f) |> ignore
                         )
@@ -120,6 +128,7 @@ module ExportService =
 
     let exportFullDatabaseToPdf (config: SystemConfig) (courses: Course list) (classes: ClassInfo list) (enrollments: Enrollment list) (logs: AuditLogEntry list) (outputPath: string) : Result<string, string> =
         try
+            ensureLicense()
             let doc =
                 Document.Create(fun container ->
                     container.Page(fun page ->
@@ -128,8 +137,14 @@ module ExportService =
                         page.DefaultTextStyle(fun x -> x.FontSize(10f))
 
                         page.Header().Column(fun col ->
-                            col.Item().Text(config.CenterName).Bold().FontSize(15f).FontColor(Colors.Blue.Darken2) |> ignore
-                            col.Item().Text(sprintf "Địa chỉ: %s  |  ĐT: %s" config.Address config.Phone).FontSize(9f).FontColor(Colors.Grey.Darken1) |> ignore
+                            col.Item().Row(fun row ->
+                                if not (String.IsNullOrWhiteSpace config.LogoPath) && File.Exists config.LogoPath then
+                                    row.ConstantItem(48f).PaddingRight(10f).Image(config.LogoPath) |> ignore
+                                row.RelativeItem().Column(fun c ->
+                                    c.Item().Text(config.CenterName).Bold().FontSize(15f).FontColor(Colors.Blue.Darken2) |> ignore
+                                    c.Item().Text(sprintf "Địa chỉ: %s  |  ĐT: %s" config.Address config.Phone).FontSize(9f).FontColor(Colors.Grey.Darken1) |> ignore
+                                )
+                            )
                             col.Item().PaddingTop(6f).Text("BÁO CÁO SAO LƯU DỮ LIỆU HỆ THỐNG").Bold().FontSize(14f) |> ignore
                             col.Item().Text(sprintf "Ngày xuất: %s" (DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss"))).FontSize(9f).FontColor(Colors.Grey.Darken1) |> ignore
                         )

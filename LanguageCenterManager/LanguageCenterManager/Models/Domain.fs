@@ -65,6 +65,7 @@ type SystemConfig = {
     DefaultMaxStudents: int
     PassingScore: float
     MaxAbsentPercent: float
+    LogoPath: string
 }
 
 [<CLIMutable>]
@@ -310,4 +311,15 @@ type TeacherPayrollRow = {
     SessionsTaught: int
     HoursTaught: float
     TotalSalary: decimal
+}
+
+[<CLIMutable>]
+type PasswordResetRequest = {
+    Id: int
+    Username: string
+    ContactInfo: string
+    Reason: string
+    Status: string
+    CreatedAt: string
+    ProcessedBy: string
 }

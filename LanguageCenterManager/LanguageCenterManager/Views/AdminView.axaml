@@ -31,18 +31,42 @@
             </Border>
 
             <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                <Border Classes="card" Grid.Column="0">
-                    <DataGrid ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}" AutoGenerateColumns="False" IsReadOnly="True">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="55" />
-                            <DataGridTextColumn Header="Tên đăng nhập" Binding="{Binding Username}" Width="140" />
-                            <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="200" />
-                            <DataGridTextColumn Header="Vai trò" Binding="{Binding RoleDisplay}" Width="170" />
-                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding StatusDisplay}" Width="110" />
-                            <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Border>
+                <Grid Grid.Column="0" RowDefinitions="1.3*,*" RowSpacing="12">
+                    <Border Classes="card" Grid.Row="0">
+                        <DataGrid ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}" AutoGenerateColumns="False" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="55" />
+                                <DataGridTextColumn Header="Tên đăng nhập" Binding="{Binding Username}" Width="140" />
+                                <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="200" />
+                                <DataGridTextColumn Header="Vai trò" Binding="{Binding RoleDisplay}" Width="170" />
+                                <DataGridTextColumn Header="Trạng thái" Binding="{Binding StatusDisplay}" Width="110" />
+                                <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+
+                    <!-- Yêu cầu Quên mật khẩu -->
+                    <Border Classes="card" Grid.Row="1">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                                <TextBlock Text="Yêu cầu Cấp lại Mật khẩu (Quên MK)" Classes="sectionTitle" Margin="0" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <Button Content="Duyệt (Cấp MK: 123456)" Command="{Binding ApproveResetRequestCommand}" Background="#059669" Foreground="White" Padding="10,5" CornerRadius="5" FontSize="12" />
+                                    <Button Content="Từ chối" Command="{Binding RejectResetRequestCommand}" Background="#DC2626" Foreground="White" Padding="10,5" CornerRadius="5" FontSize="12" />
+                                </StackPanel>
+                            </Grid>
+                            <DataGrid ItemsSource="{Binding ResetRequests}" SelectedItem="{Binding SelectedResetRequest}" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Tài khoản" Binding="{Binding Username}" Width="120" />
+                                    <DataGridTextColumn Header="Email / SĐT" Binding="{Binding ContactInfo}" Width="160" />
+                                    <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="*" />
+                                    <DataGridTextColumn Header="Thời gian" Binding="{Binding CreatedAt}" Width="145" />
+                                    <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="155" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
 
                 <!-- Slide-in Create User Panel -->
                 <Border Classes="card" Grid.Column="1" Width="320" IsVisible="{Binding IsCreatePanelOpen}">
@@ -148,6 +172,11 @@
                     <TextBox Text="{Binding Address}" />
                     <TextBlock Text="Số điện thoại" Classes="fieldLabel" />
                     <TextBox Text="{Binding Phone}" />
+                    <TextBlock Text="Logo Trung tâm (In lên Biên lai PDF)" Classes="fieldLabel" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Grid.Column="0" Text="{Binding LogoPath}" PlaceholderText="Chọn file ảnh PNG/JPG..." />
+                        <Button Grid.Column="1" Content="Chọn ảnh..." Command="{Binding PickLogoCommand}" Padding="10,6" CornerRadius="6" />
+                    </Grid>
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10" Margin="0,4,0,0">
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="Sĩ số mặc định" Classes="fieldLabel" />
@@ -167,18 +196,17 @@
             </Border>
 
             <Border Classes="card" Grid.Column="1" VerticalAlignment="Top">
-                <StackPanel Spacing="10">
-                    <TextBlock Text="Xuất &amp; Sao lưu Dữ liệu (.XML / .PDF)" Classes="sectionTitle" />
-                    <TextBlock Text="Thư mục lưu file xuất ra" Classes="fieldLabel" />
-                    <TextBox Text="{Binding BackupFolder}" />
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
-                        <Button Content="Xuất file .XML" Command="{Binding ExportXmlCommand}" Background="#059669" Foreground="White" Padding="16,9" CornerRadius="6" FontWeight="SemiBold" />
-                        <Button Content="Xuất file .PDF" Command="{Binding ExportPdfCommand}" Background="#2563EB" Foreground="White" Padding="16,9" CornerRadius="6" FontWeight="SemiBold" />
-                    </StackPanel>
-                    <Border Background="#F8FAFC" CornerRadius="6" Padding="10" Margin="0,6,0,0">
-                        <TextBlock Text="• Xuất .XML: Kết xuất toàn bộ các bảng dữ liệu (Tài khoản, Khóa học, Lớp, Học viên, Học phí, Điểm danh, Audit Log) ra file XML ;
-                         
-                        • Xuất .PDF: Kết xuất báo cáo tổng hợp tình hình lớp học, học phí và nhật ký hệ thống ra file PDF."
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Xuất Dữ liệu (.XML / .PDF) &amp; Sao lưu SQLite" Classes="sectionTitle" />
+                    <TextBlock Text="Chọn nơi lưu file trực tiếp bằng hộp thoại hệ điều hành:" Classes="fieldLabel" />
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="10">
+                        <Button Content="Xuất file .XML" Command="{Binding ExportXmlCommand}" Background="#059669" Foreground="White" Padding="14,9" CornerRadius="6" FontWeight="SemiBold" />
+                        <Button Content="Xuất &amp; Mở .PDF" Command="{Binding ExportPdfCommand}" Background="#2563EB" Foreground="White" Padding="14,9" CornerRadius="6" FontWeight="SemiBold" />
+                        <Button Content="Sao lưu CSDL (.DB)" Command="{Binding BackupDbCommand}" Background="#0F766E" Foreground="White" Padding="14,9" CornerRadius="6" FontWeight="SemiBold" />
+                        <Button Content="Phục hồi CSDL (.DB)" Command="{Binding RestoreDbCommand}" Background="#DC2626" Foreground="White" Padding="14,9" CornerRadius="6" FontWeight="SemiBold" />
+                    </WrapPanel>
+                    <Border Background="#F8FAFC" CornerRadius="6" Padding="10">
+                        <TextBlock Text="• Xuất .XML: Kết xuất toàn bộ 13 bảng dữ liệu SQLite ra file XML chuẩn UTF-8.&#x0a;• Xuất .PDF: Kết xuất báo cáo tổng hợp (kèm Logo trung tâm) và tự động mở xem.&#x0a;• Sao lưu / Phục hồi .DB: Chọn file SQLite dự phòng qua hộp thoại hệ thống."
                                    TextWrapping="Wrap" Foreground="#64748B" FontSize="12" />
                     </Border>
                 </StackPanel>

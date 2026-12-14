@@ -15,6 +15,7 @@
     <Compile Include="Data\Database.fs" />
     <Compile Include="Services\BusinessService.fs" />
     <Compile Include="Services\ExportService.fs" />
+    <Compile Include="Services\FilePickerService.fs" />
     <Compile Include="ViewModels\ViewModelBase.fs" />
     <Compile Include="ViewModels\LoginViewModel.fs" />
     <Compile Include="ViewModels\ProfileViewModel.fs" />

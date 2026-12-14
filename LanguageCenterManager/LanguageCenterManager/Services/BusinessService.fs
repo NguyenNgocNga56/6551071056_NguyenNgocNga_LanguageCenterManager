@@ -84,14 +84,22 @@ module BusinessService =
             else
                 let user = readUser reader
                 reader.Close()
-                conn.Close()
-                let inputHash = Database.hashPassword password
-                if user.PasswordHash <> inputHash then
+                if not (Database.verifyPassword password user.PasswordHash) then
+                    conn.Close()
                     Error "Mật khẩu không chính xác."
                 elif not user.IsActive then
+                    conn.Close()
                     // RB02
                     Error "[RB02] Tài khoản đã bị khóa. Vui lòng liên hệ Quản trị viên (Admin)."
                 else
+                    // Auto-upgrade legacy SHA-256 hash to PBKDF2 on successful login
+                    if not (user.PasswordHash.StartsWith("PBKDF2$", StringComparison.Ordinal)) then
+                        use upg = conn.CreateCommand()
+                        upg.CommandText <- "UPDATE Users SET PasswordHash = @p WHERE Id = @id;"
+                        upg.Parameters.AddWithValue("@p", Database.hashPassword password) |> ignore
+                        upg.Parameters.AddWithValue("@id", user.Id) |> ignore
+                        upg.ExecuteNonQuery() |> ignore
+                    conn.Close()
                     logAudit user.Username user.Role "ĐĂNG NHẬP" "User" (string user.Id) "Đăng nhập hệ thống thành công."
                     Ok user
 
@@ -109,7 +117,7 @@ module BusinessService =
                 let uname = r.GetString(0)
                 let role = r.GetString(1)
                 let currentHash = r.GetString(2)
-                if currentHash <> Database.hashPassword oldPassword then
+                if not (Database.verifyPassword oldPassword currentHash) then
                     Error "Mật khẩu hiện tại không đúng."
                 else
                     r.Close()
@@ -159,6 +167,7 @@ module BusinessService =
                 DefaultMaxStudents = getInt r "DefaultMaxStudents"
                 PassingScore = getFloat r "PassingScore"
                 MaxAbsentPercent = getFloat r "MaxAbsentPercent"
+                LogoPath = getStr r "LogoPath"
             }
         else
             {
@@ -169,6 +178,7 @@ module BusinessService =
                 DefaultMaxStudents = 15
                 PassingScore = 5.0
                 MaxAbsentPercent = 20.0
+                LogoPath = ""
             }
 
     let saveSystemConfig (cfg: SystemConfig) (actorUsername: string) : Result<string, string> =
@@ -181,7 +191,7 @@ module BusinessService =
             use cmd = conn.CreateCommand()
             cmd.CommandText <- """
                 UPDATE SystemConfig
-                SET CenterName = @cn, Address = @ad, Phone = @ph, DefaultMaxStudents = @ms, PassingScore = @ps, MaxAbsentPercent = @ma
+                SET CenterName = @cn, Address = @ad, Phone = @ph, DefaultMaxStudents = @ms, PassingScore = @ps, MaxAbsentPercent = @ma, LogoPath = @lp
                 WHERE Id = 1;
             """
             cmd.Parameters.AddWithValue("@cn", cfg.CenterName.Trim()) |> ignore
@@ -190,6 +200,7 @@ module BusinessService =
             cmd.Parameters.AddWithValue("@ms", cfg.DefaultMaxStudents) |> ignore
             cmd.Parameters.AddWithValue("@ps", cfg.PassingScore) |> ignore
             cmd.Parameters.AddWithValue("@ma", cfg.MaxAbsentPercent) |> ignore
+            cmd.Parameters.AddWithValue("@lp", cfg.LogoPath.Trim()) |> ignore
             cmd.ExecuteNonQuery() |> ignore
             logAudit actorUsername Roles.Admin "CẬP NHẬT CẤU HÌNH" "SystemConfig" "1" (sprintf "Điểm chuẩn: %.1f, Vắng tối đa: %.0f%%" cfg.PassingScore cfg.MaxAbsentPercent)
             Ok "Lưu cấu hình hệ thống thành công!"
@@ -1667,3 +1678,82 @@ JOIN Teachers t ON c.TeacherId = t.Id
                 HoursTaught = hours
                 TotalSalary = total
             })
+
+    // ======================== PASSWORD RESET REQUESTS ========================
+
+    let submitPasswordResetRequest (username: string) (contactInfo: string) (reason: string) : Result<string, string> =
+        if String.IsNullOrWhiteSpace(username) || String.IsNullOrWhiteSpace(contactInfo) then
+            Error "Vui lòng nhập Tên đăng nhập và Email/SĐT liên hệ."
+        else
+            use conn = Database.getConnection()
+            use chk = conn.CreateCommand()
+            chk.CommandText <- "SELECT COUNT(*) FROM Users WHERE LOWER(Username) = LOWER(@u);"
+            chk.Parameters.AddWithValue("@u", username.Trim()) |> ignore
+            if Convert.ToInt32(chk.ExecuteScalar()) = 0 then
+                Error "Tên đăng nhập không tồn tại trong hệ thống."
+            else
+                use ins = conn.CreateCommand()
+                ins.CommandText <- """
+                    INSERT INTO PasswordResetRequests (Username, ContactInfo, Reason, Status, CreatedAt, ProcessedBy)
+                    VALUES (@u, @ci, @rs, 'Chờ duyệt', @dt, '');
+                """
+                ins.Parameters.AddWithValue("@u", username.Trim()) |> ignore
+                ins.Parameters.AddWithValue("@ci", contactInfo.Trim()) |> ignore
+                ins.Parameters.AddWithValue("@rs", reason.Trim()) |> ignore
+                ins.Parameters.AddWithValue("@dt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")) |> ignore
+                ins.ExecuteNonQuery() |> ignore
+                conn.Close()
+                logAudit (username.Trim()) "Guest" "YÊU CẦU CẤP LẠI MK" "PasswordReset" (username.Trim()) (sprintf "Liên hệ: %s" (contactInfo.Trim()))
+                Ok "Đã gửi yêu cầu cấp lại mật khẩu tới Admin! Vui lòng chờ Admin phê duyệt."
+
+    let getPasswordResetRequests () : PasswordResetRequest list =
+        use conn = Database.getConnection()
+        use cmd = conn.CreateCommand()
+        cmd.CommandText <- "SELECT * FROM PasswordResetRequests ORDER BY Id DESC;"
+        use r = cmd.ExecuteReader()
+        [ while r.Read() do
+            yield {
+                Id = getInt r "Id"
+                Username = getStr r "Username"
+                ContactInfo = getStr r "ContactInfo"
+                Reason = getStr r "Reason"
+                Status = getStr r "Status"
+                CreatedAt = getStr r "CreatedAt"
+                ProcessedBy = getStr r "ProcessedBy"
+            } ]
+
+    let processPasswordResetRequest (requestId: int) (approve: bool) (actor: string) : Result<string, string> =
+        use conn = Database.getConnection()
+        use sel = conn.CreateCommand()
+        sel.CommandText <- "SELECT Username, Status FROM PasswordResetRequests WHERE Id = @id;"
+        sel.Parameters.AddWithValue("@id", requestId) |> ignore
+        use r = sel.ExecuteReader()
+        if not (r.Read()) then Error "Không tìm thấy yêu cầu."
+        else
+            let uname = r.GetString(0)
+            let st = r.GetString(1)
+            r.Close()
+            if st <> "Chờ duyệt" then Error "Yêu cầu này đã được xử lý trước đó."
+            else
+                use tx = conn.BeginTransaction()
+                if approve then
+                    use updU = conn.CreateCommand()
+                    updU.Transaction <- tx
+                    updU.CommandText <- "UPDATE Users SET PasswordHash = @p WHERE LOWER(Username) = LOWER(@u);"
+                    updU.Parameters.AddWithValue("@p", Database.hashPassword "123456") |> ignore
+                    updU.Parameters.AddWithValue("@u", uname) |> ignore
+                    updU.ExecuteNonQuery() |> ignore
+
+                let newStatus = if approve then "Đã cấp lại (MK: 123456)" else "Từ chối"
+                use updR = conn.CreateCommand()
+                updR.Transaction <- tx
+                updR.CommandText <- "UPDATE PasswordResetRequests SET Status = @st, ProcessedBy = @pb WHERE Id = @id;"
+                updR.Parameters.AddWithValue("@st", newStatus) |> ignore
+                updR.Parameters.AddWithValue("@pb", actor) |> ignore
+                updR.Parameters.AddWithValue("@id", requestId) |> ignore
+                updR.ExecuteNonQuery() |> ignore
+                tx.Commit()
+                conn.Close()
+
+                logAudit actor Roles.Admin (if approve then "DUYỆT CẤP LẠI MK" else "TỪ CHỐI CẤP LẠI MK") "PasswordReset" uname (sprintf "Tài khoản: %s -> %s" uname newStatus)
+                Ok (if approve then sprintf "Đã cấp lại mật khẩu mặc định (123456) cho tài khoản '%s'." uname else sprintf "Đã từ chối yêu cầu của '%s'." uname)

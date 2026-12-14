@@ -29,10 +29,26 @@ module Database =
         conn
 
     let hashPassword (password: string) =
-        use sha = SHA256.Create()
-        let bytes = Encoding.UTF8.GetBytes("LCM_Salt_2026:" + password)
-        let hash = sha.ComputeHash(bytes)
-        Convert.ToHexString(hash)
+        let salt = RandomNumberGenerator.GetBytes(16)
+        let hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, 100_000, HashAlgorithmName.SHA256, 32)
+        sprintf "PBKDF2$%s$%s" (Convert.ToBase64String(salt)) (Convert.ToBase64String(hash))
+
+    let verifyPassword (password: string) (storedHash: string) : bool =
+        if storedHash.StartsWith("PBKDF2$", StringComparison.Ordinal) then
+            let parts = storedHash.Split('$')
+            if parts.Length <> 3 then false
+            else
+                try
+                    let salt = Convert.FromBase64String(parts.[1])
+                    let expected = Convert.FromBase64String(parts.[2])
+                    let actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, 100_000, HashAlgorithmName.SHA256, expected.Length)
+                    CryptographicOperations.FixedTimeEquals(actual, expected)
+                with _ -> false
+        else
+            use sha = SHA256.Create()
+            let bytes = Encoding.UTF8.GetBytes("LCM_Salt_2026:" + password)
+            let legacy = Convert.ToHexString(sha.ComputeHash(bytes))
+            legacy = storedHash
 
     let private execNonQuery (conn: SqliteConnection) (sql: string) =
         use cmd = conn.CreateCommand()
@@ -122,7 +138,8 @@ CREATE TABLE IF NOT EXISTS SystemConfig (
     Phone TEXT NOT NULL,
     DefaultMaxStudents INTEGER NOT NULL DEFAULT 15,
     PassingScore REAL NOT NULL DEFAULT 5.0,
-    MaxAbsentPercent REAL NOT NULL DEFAULT 20.0
+    MaxAbsentPercent REAL NOT NULL DEFAULT 20.0,
+    LogoPath TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS Teachers (
@@ -283,6 +300,16 @@ CREATE TABLE IF NOT EXISTS AuditLogs (
     Details TEXT NOT NULL,
     CreatedAt TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS PasswordResetRequests (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Username TEXT NOT NULL,
+    ContactInfo TEXT NOT NULL,
+    Reason TEXT NOT NULL,
+    Status TEXT NOT NULL DEFAULT 'Chờ duyệt',
+    CreatedAt TEXT NOT NULL,
+    ProcessedBy TEXT NOT NULL DEFAULT ''
+);
 """
         execNonQuery conn sql
 
@@ -402,6 +429,16 @@ INSERT INTO AuditLogs (Username, UserRole, Action, EntityType, EntityId, Details
         if not hasUnlockCol then
             execNonQuery conn "ALTER TABLE Classes ADD COLUMN IsUnlockedForEdit INTEGER NOT NULL DEFAULT 0;"
             execNonQuery conn "ALTER TABLE Classes ADD COLUMN UnlockReason TEXT NOT NULL DEFAULT '';"
+
+        let mutable hasLogoCol = false
+        use pragmaCfg = conn.CreateCommand()
+        pragmaCfg.CommandText <- "PRAGMA table_info(SystemConfig);"
+        use rc = pragmaCfg.ExecuteReader()
+        while rc.Read() do
+            if rc.GetString(1) = "LogoPath" then hasLogoCol <- true
+        rc.Close()
+        if not hasLogoCol then
+            execNonQuery conn "ALTER TABLE SystemConfig ADD COLUMN LogoPath TEXT NOT NULL DEFAULT '';"
 
         // Backfill ClassSessions if empty
         if execScalarInt conn "SELECT COUNT(*) FROM ClassSessions" = 0 then
