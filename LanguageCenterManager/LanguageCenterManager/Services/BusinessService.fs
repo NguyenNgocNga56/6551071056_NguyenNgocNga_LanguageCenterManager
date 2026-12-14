@@ -407,6 +407,24 @@ module BusinessService =
             with ex ->
                 Error (sprintf "Lỗi thêm phòng (có thể trùng tên): %s" ex.Message)
 
+    let updateRoom (id: int) (name: string) (capacity: int) (location: string) (actor: string) : Result<string, string> =
+        if String.IsNullOrWhiteSpace(name) then Error "Tên phòng không được để trống."
+        elif capacity <= 0 then Error "Sức chứa phải lớn hơn 0."
+        else
+            try
+                use conn = Database.getConnection()
+                use cmd = conn.CreateCommand()
+                cmd.CommandText <- "UPDATE Rooms SET Name=@n, Capacity=@c, Location=@l WHERE Id=@id;"
+                cmd.Parameters.AddWithValue("@n", name.Trim()) |> ignore
+                cmd.Parameters.AddWithValue("@c", capacity) |> ignore
+                cmd.Parameters.AddWithValue("@l", location.Trim()) |> ignore
+                cmd.Parameters.AddWithValue("@id", id) |> ignore
+                cmd.ExecuteNonQuery() |> ignore
+                logAudit actor Roles.Manager "SỬA PHÒNG HỌC" "Room" (string id) (sprintf "Cập nhật phòng %s (Sức chứa %d)" (name.Trim()) capacity)
+                Ok "Cập nhật phòng học thành công!"
+            with ex ->
+                Error (sprintf "Lỗi cập nhật phòng: %s" ex.Message)
+
     let getShifts () : Shift list =
         use conn = Database.getConnection()
         use cmd = conn.CreateCommand()
@@ -434,6 +452,21 @@ module BusinessService =
             cmd.ExecuteNonQuery() |> ignore
             logAudit actor Roles.Manager "THÊM CA HỌC" "Shift" (name.Trim()) (sprintf "%s (%s %s)" (name.Trim()) days timeRange)
             Ok "Thêm ca học thành công!"
+
+    let updateShift (id: int) (name: string) (days: string) (timeRange: string) (actor: string) : Result<string, string> =
+        if String.IsNullOrWhiteSpace(name) || String.IsNullOrWhiteSpace(days) || String.IsNullOrWhiteSpace(timeRange) then
+            Error "Vui lòng nhập đầy đủ Tên ca, Thứ học và Khung giờ."
+        else
+            use conn = Database.getConnection()
+            use cmd = conn.CreateCommand()
+            cmd.CommandText <- "UPDATE Shifts SET Name=@n, DaysOfWeek=@d, TimeRange=@t WHERE Id=@id;"
+            cmd.Parameters.AddWithValue("@n", name.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@d", days.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@t", timeRange.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@id", id) |> ignore
+            cmd.ExecuteNonQuery() |> ignore
+            logAudit actor Roles.Manager "SỬA CA HỌC" "Shift" (string id) (sprintf "Cập nhật ca %s (%s %s)" (name.Trim()) days timeRange)
+            Ok "Cập nhật ca học thành công!"
 
     // ======================== TEACHERS & STUDENTS ========================
 
@@ -505,6 +538,40 @@ module BusinessService =
                 Ok (sprintf "Thêm giảng viên thành công! Tài khoản đăng nhập: %s (MK: 123456)" uname)
             with ex ->
                 Error (sprintf "Lỗi thêm giảng viên (có thể trùng mã): %s" ex.Message)
+
+    let updateTeacher (id: int) (fullName: string) (phone: string) (email: string) (qual: string) (cert: string) (rate: decimal) (actor: string) : Result<string, string> =
+        if String.IsNullOrWhiteSpace(fullName) then Error "Họ tên giảng viên không được để trống."
+        elif rate < 0m then Error "Mức lương/giờ không được âm."
+        else
+            use conn = Database.getConnection()
+            use tx = conn.BeginTransaction()
+            use cmd = conn.CreateCommand()
+            cmd.Transaction <- tx
+            cmd.CommandText <- """
+                UPDATE Teachers
+                SET FullName=@fn, Phone=@ph, Email=@em, Qualification=@q, Certificate=@cert, HourlyRate=@r
+                WHERE Id=@id;
+            """
+            cmd.Parameters.AddWithValue("@fn", fullName.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@ph", phone.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@em", email.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@q", qual.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@cert", cert.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@r", float rate) |> ignore
+            cmd.Parameters.AddWithValue("@id", id) |> ignore
+            cmd.ExecuteNonQuery() |> ignore
+
+            use ucmd = conn.CreateCommand()
+            ucmd.Transaction <- tx
+            ucmd.CommandText <- "UPDATE Users SET FullName=@fn, Phone=@ph, Email=@em WHERE LinkedTeacherId=@id;"
+            ucmd.Parameters.AddWithValue("@fn", fullName.Trim()) |> ignore
+            ucmd.Parameters.AddWithValue("@ph", phone.Trim()) |> ignore
+            ucmd.Parameters.AddWithValue("@em", email.Trim()) |> ignore
+            ucmd.Parameters.AddWithValue("@id", id) |> ignore
+            ucmd.ExecuteNonQuery() |> ignore
+            tx.Commit()
+            logAudit actor Roles.Manager "SỬA GIẢNG VIÊN" "Teacher" (string id) (sprintf "Cập nhật hồ sơ giảng viên %s" (fullName.Trim()))
+            Ok "Cập nhật thông tin giảng viên thành công!"
 
     let softDeleteTeacher (teacherId: int) (actor: string) : Result<string, string> =
         // RB17
@@ -601,6 +668,39 @@ module BusinessService =
             with ex ->
                 Error (sprintf "Lỗi thêm học viên (có thể trùng mã): %s" ex.Message)
 
+    let updateStudent (id: int) (fullName: string) (phone: string) (email: string) (dob: string) (entryScore: float) (actor: string) : Result<string, string> =
+        if String.IsNullOrWhiteSpace(fullName) then Error "Họ tên học viên không được để trống."
+        elif entryScore < 0.0 || entryScore > 10.0 then Error "[RB14] Điểm đầu vào phải từ 0.0 đến 10.0."
+        else
+            use conn = Database.getConnection()
+            use tx = conn.BeginTransaction()
+            use cmd = conn.CreateCommand()
+            cmd.Transaction <- tx
+            cmd.CommandText <- """
+                UPDATE Students
+                SET FullName=@fn, Phone=@ph, Email=@em, DateOfBirth=@dob, EntryScore=@es
+                WHERE Id=@id;
+            """
+            cmd.Parameters.AddWithValue("@fn", fullName.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@ph", phone.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@em", email.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@dob", dob.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@es", entryScore) |> ignore
+            cmd.Parameters.AddWithValue("@id", id) |> ignore
+            cmd.ExecuteNonQuery() |> ignore
+
+            use ucmd = conn.CreateCommand()
+            ucmd.Transaction <- tx
+            ucmd.CommandText <- "UPDATE Users SET FullName=@fn, Phone=@ph, Email=@em WHERE LinkedStudentId=@id;"
+            ucmd.Parameters.AddWithValue("@fn", fullName.Trim()) |> ignore
+            ucmd.Parameters.AddWithValue("@ph", phone.Trim()) |> ignore
+            ucmd.Parameters.AddWithValue("@em", email.Trim()) |> ignore
+            ucmd.Parameters.AddWithValue("@id", id) |> ignore
+            ucmd.ExecuteNonQuery() |> ignore
+            tx.Commit()
+            logAudit actor Roles.Manager "SỬA HỌC VIÊN" "Student" (string id) (sprintf "Cập nhật hồ sơ học viên %s" (fullName.Trim()))
+            Ok "Cập nhật thông tin học viên thành công!"
+
     let softDeleteStudent (studentId: int) (actor: string) : Result<string, string> =
         // RB17
         use conn = Database.getConnection()
@@ -633,7 +733,7 @@ module BusinessService =
 SELECT c.Id, c.Code, c.Name, c.CourseId, co.Name AS CourseName, co.TuitionFee, co.TotalSessions,
        c.TeacherId, t.FullName AS TeacherName, c.RoomId, rm.Name AS RoomName, rm.Capacity AS RoomCapacity,
        c.ShiftId, sh.Name AS ShiftName, sh.DaysOfWeek, sh.TimeRange,
-       c.StartDate, c.EndDate, c.MaxStudents, c.Status,
+       c.StartDate, c.EndDate, c.MaxStudents, c.Status, c.IsUnlockedForEdit, c.UnlockReason,
        (SELECT COUNT(*) FROM Enrollments e WHERE e.ClassId = c.Id AND e.Status = 'Đang học') AS CurrentStudents
 FROM Classes c
 JOIN Courses co ON c.CourseId = co.Id
@@ -664,6 +764,8 @@ JOIN Shifts sh ON c.ShiftId = sh.Id
         MaxStudents = getInt r "MaxStudents"
         CurrentStudents = getInt r "CurrentStudents"
         Status = getStr r "Status"
+        IsUnlockedForEdit = getBool r "IsUnlockedForEdit"
+        UnlockReason = getStr r "UnlockReason"
     }
 
     let getClasses () : ClassInfo list =
@@ -760,10 +862,13 @@ JOIN Shifts sh ON c.ShiftId = sh.Id
                                 Error (sprintf "[RB06] Trùng phòng học! Phòng %s đã có lớp '%s' (%s | %s) từ %s đến %s." rc.RoomName rc.Code rc.DaysOfWeek rc.TimeRange rc.StartDate rc.EndDate)
                             | None ->
                                 try
+                                    use tx = conn.BeginTransaction()
                                     use ins = conn.CreateCommand()
+                                    ins.Transaction <- tx
                                     ins.CommandText <- """
-                                        INSERT INTO Classes (Code, Name, CourseId, TeacherId, RoomId, ShiftId, StartDate, EndDate, MaxStudents, Status)
-                                        VALUES (@c, @n, @cid, @tid, @rid, @sid, @sd, @ed, @ms, @st);
+                                        INSERT INTO Classes (Code, Name, CourseId, TeacherId, RoomId, ShiftId, StartDate, EndDate, MaxStudents, Status, IsUnlockedForEdit, UnlockReason)
+                                        VALUES (@c, @n, @cid, @tid, @rid, @sid, @sd, @ed, @ms, @st, 0, '');
+                                        SELECT last_insert_rowid();
                                     """
                                     ins.Parameters.AddWithValue("@c", code.Trim().ToUpper()) |> ignore
                                     ins.Parameters.AddWithValue("@n", name.Trim()) |> ignore
@@ -775,21 +880,115 @@ JOIN Shifts sh ON c.ShiftId = sh.Id
                                     ins.Parameters.AddWithValue("@ed", eStr) |> ignore
                                     ins.Parameters.AddWithValue("@ms", maxStudents) |> ignore
                                     ins.Parameters.AddWithValue("@st", ClassStatus.Enrolling) |> ignore
-                                    ins.ExecuteNonQuery() |> ignore
-                                    logAudit actor Roles.Manager "MỞ LỚP HỌC" "Class" (code.Trim().ToUpper()) (sprintf "Mở lớp %s (%s - %s)" (name.Trim()) sStr eStr)
-                                    Ok (sprintf "Mở lớp '%s' thành công!" (code.Trim().ToUpper()))
+                                    let newClassId = Convert.ToInt32(ins.ExecuteScalar())
+
+                                    use coCmd = conn.CreateCommand()
+                                    coCmd.Transaction <- tx
+                                    coCmd.CommandText <- "SELECT TotalSessions FROM Courses WHERE Id = @cid;"
+                                    coCmd.Parameters.AddWithValue("@cid", courseId) |> ignore
+                                    let totSessions = Convert.ToInt32(coCmd.ExecuteScalar())
+
+                                    Database.generateSessionsForClass conn (Some tx) newClassId sStr targetDays totSessions false
+                                    tx.Commit()
+                                    logAudit actor Roles.Manager "MỞ LỚP HỌC" "Class" (code.Trim().ToUpper()) (sprintf "Mở lớp %s (%s - %s), tự động sinh %d buổi học" (name.Trim()) sStr eStr totSessions)
+                                    Ok (sprintf "Mở lớp '%s' thành công và đã tự động sinh %d buổi học!" (code.Trim().ToUpper()) totSessions)
                                 with ex ->
                                     Error (sprintf "Lỗi mở lớp (có thể trùng mã lớp): %s" ex.Message)
+
+    let updateClass (classId: int) (name: string) (courseId: int) (teacherId: int) (roomId: int) (shiftId: int) (startDate: DateTime) (endDate: DateTime) (maxStudents: int) (actor: string) : Result<string, string> =
+        if String.IsNullOrWhiteSpace(name) then Error "Tên lớp không được để trống."
+        elif endDate <= startDate then Error "[RB04] Ngày kết thúc lớp học phải lớn hơn Ngày khai giảng."
+        elif maxStudents <= 0 then Error "Sĩ số tối đa phải lớn hơn 0."
+        else
+            use conn = Database.getConnection()
+            use rCmd = conn.CreateCommand()
+            rCmd.CommandText <- "SELECT Name, Capacity FROM Rooms WHERE Id = @rid;"
+            rCmd.Parameters.AddWithValue("@rid", roomId) |> ignore
+            use rr = rCmd.ExecuteReader()
+            if not (rr.Read()) then Error "Phòng học không tồn tại."
+            else
+                let roomName = rr.GetString(0)
+                let roomCap = rr.GetInt32(1)
+                rr.Close()
+                if maxStudents > roomCap then
+                    Error (sprintf "[RB07] Sĩ số tối đa (%d) vượt quá sức chứa của phòng %s (%d chỗ)." maxStudents roomName roomCap)
+                else
+                    use sCmd = conn.CreateCommand()
+                    sCmd.CommandText <- "SELECT DaysOfWeek, TimeRange FROM Shifts WHERE Id = @sid;"
+                    sCmd.Parameters.AddWithValue("@sid", shiftId) |> ignore
+                    use sr = sCmd.ExecuteReader()
+                    if not (sr.Read()) then Error "Ca học không tồn tại."
+                    else
+                        let targetDays = sr.GetString(0)
+                        let targetTime = sr.GetString(1)
+                        sr.Close()
+
+                        let sStr = startDate.ToString("yyyy-MM-dd")
+                        let eStr = endDate.ToString("yyyy-MM-dd")
+                        let otherClasses = getClasses() |> List.filter (fun c -> c.Id <> classId && c.Status <> ClassStatus.Completed)
+
+                        let teacherConflict =
+                            otherClasses |> List.tryFind (fun c -> c.TeacherId = teacherId && c.TimeRange = targetTime && daysOverlap c.DaysOfWeek targetDays && datesOverlap c.StartDate c.EndDate sStr eStr)
+                        match teacherConflict with
+                        | Some tc -> Error (sprintf "[RB05] Trùng lịch Giảng viên! Giảng viên %s đã có lớp '%s'." tc.TeacherName tc.Code)
+                        | None ->
+                            let roomConflict =
+                                otherClasses |> List.tryFind (fun c -> c.RoomId = roomId && c.TimeRange = targetTime && daysOverlap c.DaysOfWeek targetDays && datesOverlap c.StartDate c.EndDate sStr eStr)
+                            match roomConflict with
+                            | Some rc -> Error (sprintf "[RB06] Trùng phòng học! Phòng %s đã có lớp '%s'." rc.RoomName rc.Code)
+                            | None ->
+                                use tx = conn.BeginTransaction()
+                                use upd = conn.CreateCommand()
+                                upd.Transaction <- tx
+                                upd.CommandText <- """
+                                    UPDATE Classes
+                                    SET Name=@n, CourseId=@cid, TeacherId=@tid, RoomId=@rid, ShiftId=@sid, StartDate=@sd, EndDate=@ed, MaxStudents=@ms
+                                    WHERE Id=@id;
+                                """
+                                upd.Parameters.AddWithValue("@n", name.Trim()) |> ignore
+                                upd.Parameters.AddWithValue("@cid", courseId) |> ignore
+                                upd.Parameters.AddWithValue("@tid", teacherId) |> ignore
+                                upd.Parameters.AddWithValue("@rid", roomId) |> ignore
+                                upd.Parameters.AddWithValue("@sid", shiftId) |> ignore
+                                upd.Parameters.AddWithValue("@sd", sStr) |> ignore
+                                upd.Parameters.AddWithValue("@ed", eStr) |> ignore
+                                upd.Parameters.AddWithValue("@ms", maxStudents) |> ignore
+                                upd.Parameters.AddWithValue("@id", classId) |> ignore
+                                upd.ExecuteNonQuery() |> ignore
+
+                                use coCmd = conn.CreateCommand()
+                                coCmd.Transaction <- tx
+                                coCmd.CommandText <- "SELECT TotalSessions FROM Courses WHERE Id = @cid;"
+                                coCmd.Parameters.AddWithValue("@cid", courseId) |> ignore
+                                let totSessions = Convert.ToInt32(coCmd.ExecuteScalar())
+
+                                Database.generateSessionsForClass conn (Some tx) classId sStr targetDays totSessions false
+                                tx.Commit()
+                                logAudit actor Roles.Manager "CẬP NHẬT LỚP HỌC" "Class" (string classId) (sprintf "Cập nhật lớp %s (%s - %s)" (name.Trim()) sStr eStr)
+                                Ok "Cập nhật thông tin lớp và tái tạo lịch buổi học thành công!"
 
     let updateClassStatus (classId: int) (newStatus: string) (actor: string) : Result<string, string> =
         use conn = Database.getConnection()
         use cmd = conn.CreateCommand()
-        cmd.CommandText <- "UPDATE Classes SET Status = @st WHERE Id = @id;"
+        cmd.CommandText <- "UPDATE Classes SET Status = @st, IsUnlockedForEdit = 0, UnlockReason = '' WHERE Id = @id;"
         cmd.Parameters.AddWithValue("@st", newStatus) |> ignore
         cmd.Parameters.AddWithValue("@id", classId) |> ignore
         cmd.ExecuteNonQuery() |> ignore
         logAudit actor Roles.Manager "ĐỔI TRẠNG THÁI LỚP" "Class" (string classId) (sprintf "Chuyển trạng thái lớp sang '%s'" newStatus)
         Ok (sprintf "Đã chuyển trạng thái lớp sang '%s'." newStatus)
+
+    let unlockCompletedClass (classId: int) (reason: string) (actor: string) : Result<string, string> =
+        if String.IsNullOrWhiteSpace(reason) then
+            Error "[RB15] Bắt buộc nhập lý do mở khóa lớp đã kết thúc."
+        else
+            use conn = Database.getConnection()
+            use cmd = conn.CreateCommand()
+            cmd.CommandText <- "UPDATE Classes SET IsUnlockedForEdit = 1, UnlockReason = @rs WHERE Id = @id;"
+            cmd.Parameters.AddWithValue("@rs", reason.Trim()) |> ignore
+            cmd.Parameters.AddWithValue("@id", classId) |> ignore
+            cmd.ExecuteNonQuery() |> ignore
+            logAudit actor Roles.Manager "MỞ KHÓA LỚP (RB15)" "Class" (string classId) (sprintf "Mở khóa lớp đã kết thúc. Lý do: %s" (reason.Trim()))
+            Ok "[RB15] Đã mở khóa cho phép Giảng viên điểm danh/sửa điểm và ghi Audit Log."
 
     // ======================== ENROLLMENT & TRANSFER (RB08 - RB10, RB12) ========================
 
@@ -1073,9 +1272,9 @@ JOIN Teachers t ON c.TeacherId = t.Id
         match clsOpt with
         | None -> Error "Lớp học không tồn tại."
         | Some cls ->
-            if cls.Status = ClassStatus.Completed && actorRole = Roles.Teacher then
+            if cls.Status = ClassStatus.Completed && not cls.IsUnlockedForEdit && actorRole = Roles.Teacher then
                 // RB15
-                Error (sprintf "[RB15] Lớp '%s' đã ở trạng thái 'Đã kết thúc'. Giảng viên không được phép điểm danh!" cls.Code)
+                Error (sprintf "[RB15] Lớp '%s' đã ở trạng thái 'Đã kết thúc'. Giảng viên không được phép điểm danh (trừ khi Quản lý mở khóa)!" cls.Code)
             else
                 use conn = Database.getConnection()
                 use tx = conn.BeginTransaction()
@@ -1142,9 +1341,9 @@ JOIN Teachers t ON c.TeacherId = t.Id
         | Some enr ->
             let clsOpt = getClasses() |> List.tryFind (fun c -> c.Id = enr.ClassId)
             match clsOpt with
-            | Some cls when cls.Status = ClassStatus.Completed && actorRole = Roles.Teacher ->
+            | Some cls when cls.Status = ClassStatus.Completed && not cls.IsUnlockedForEdit && actorRole = Roles.Teacher ->
                 // RB15
-                Error (sprintf "[RB15] Lớp '%s' đã ở trạng thái 'Đã kết thúc'. Không thể sửa điểm!" cls.Code)
+                Error (sprintf "[RB15] Lớp '%s' đã ở trạng thái 'Đã kết thúc'. Không thể sửa điểm (trừ khi Quản lý mở khóa)!" cls.Code)
             | _ ->
                 let checks = [
                     validateScore "Giữa kỳ" mid
@@ -1370,4 +1569,101 @@ JOIN Teachers t ON c.TeacherId = t.Id
                 TotalDebt = coEnrs |> List.sumBy (fun e -> e.RemainingDebt)
                 PassCount = coEnrs |> List.filter (fun e -> e.IsPassed = Some true) |> List.length
                 FailCount = coEnrs |> List.filter (fun e -> e.IsPassed = Some false) |> List.length
+            })
+
+    // ======================== CLASS SESSIONS & TEACHER PAYROLL ========================
+
+    let private readClassSession (r: SqliteDataReader) : ClassSession = {
+        Id = getInt r "Id"
+        ClassId = getInt r "ClassId"
+        ClassCode = getStr r "ClassCode"
+        ClassName = getStr r "ClassName"
+        TimeRange = getStr r "TimeRange"
+        RoomName = getStr r "RoomName"
+        TeacherName = getStr r "TeacherName"
+        SessionNumber = getInt r "SessionNumber"
+        SessionDate = getStr r "SessionDate"
+        DayOfWeekLabel = getStr r "DayOfWeekLabel"
+        Status = getStr r "Status"
+    }
+
+    let getClassSessions (classId: int) : ClassSession list =
+        use conn = Database.getConnection()
+        use cmd = conn.CreateCommand()
+        cmd.CommandText <- """
+            SELECT cs.*, c.Code AS ClassCode, c.Name AS ClassName, sh.TimeRange, rm.Name AS RoomName, t.FullName AS TeacherName
+            FROM ClassSessions cs
+            JOIN Classes c ON cs.ClassId = c.Id
+            JOIN Shifts sh ON c.ShiftId = sh.Id
+            JOIN Rooms rm ON c.RoomId = rm.Id
+            JOIN Teachers t ON c.TeacherId = t.Id
+            WHERE cs.ClassId = @cid
+            ORDER BY cs.SessionNumber;
+        """
+        cmd.Parameters.AddWithValue("@cid", classId) |> ignore
+        use r = cmd.ExecuteReader()
+        [ while r.Read() do yield readClassSession r ]
+
+    let getSessionsForTeacher (teacherId: int) : ClassSession list =
+        use conn = Database.getConnection()
+        use cmd = conn.CreateCommand()
+        cmd.CommandText <- """
+            SELECT cs.*, c.Code AS ClassCode, c.Name AS ClassName, sh.TimeRange, rm.Name AS RoomName, t.FullName AS TeacherName
+            FROM ClassSessions cs
+            JOIN Classes c ON cs.ClassId = c.Id
+            JOIN Shifts sh ON c.ShiftId = sh.Id
+            JOIN Rooms rm ON c.RoomId = rm.Id
+            JOIN Teachers t ON c.TeacherId = t.Id
+            WHERE c.TeacherId = @tid AND c.Status <> 'Đã kết thúc'
+            ORDER BY cs.SessionDate, sh.TimeRange;
+        """
+        cmd.Parameters.AddWithValue("@tid", teacherId) |> ignore
+        use r = cmd.ExecuteReader()
+        [ while r.Read() do yield readClassSession r ]
+
+    let getSessionsForStudent (studentId: int) : ClassSession list =
+        use conn = Database.getConnection()
+        use cmd = conn.CreateCommand()
+        cmd.CommandText <- """
+            SELECT cs.*, c.Code AS ClassCode, c.Name AS ClassName, sh.TimeRange, rm.Name AS RoomName, t.FullName AS TeacherName
+            FROM ClassSessions cs
+            JOIN Classes c ON cs.ClassId = c.Id
+            JOIN Enrollments e ON e.ClassId = c.Id
+            JOIN Shifts sh ON c.ShiftId = sh.Id
+            JOIN Rooms rm ON c.RoomId = rm.Id
+            JOIN Teachers t ON c.TeacherId = t.Id
+            WHERE e.StudentId = @sid AND e.Status = 'Đang học' AND c.Status <> 'Đã kết thúc'
+            ORDER BY cs.SessionDate, sh.TimeRange;
+        """
+        cmd.Parameters.AddWithValue("@sid", studentId) |> ignore
+        use r = cmd.ExecuteReader()
+        [ while r.Read() do yield readClassSession r ]
+
+    let getTeacherPayroll () : TeacherPayrollRow list =
+        let teachers = getTeachers true
+        use conn = Database.getConnection()
+        use cmd = conn.CreateCommand()
+        cmd.CommandText <- """
+            SELECT c.TeacherId, COUNT(DISTINCT (a.ClassId || '-' || a.SessionNumber)) AS SessionsTaught
+            FROM Attendances a
+            JOIN Classes c ON a.ClassId = c.Id
+            GROUP BY c.TeacherId;
+        """
+        use r = cmd.ExecuteReader()
+        let taughtMap =
+            [ while r.Read() do yield r.GetInt32(0), r.GetInt32(1) ]
+            |> Map.ofList
+        teachers
+        |> List.map (fun t ->
+            let sessions = taughtMap |> Map.tryFind t.Id |> Option.defaultValue 0
+            let hours = float sessions * 1.5
+            let total = decimal hours * t.HourlyRate
+            {
+                TeacherId = t.Id
+                TeacherCode = t.Code
+                TeacherName = t.FullName
+                HourlyRate = t.HourlyRate
+                SessionsTaught = sessions
+                HoursTaught = hours
+                TotalSalary = total
             })

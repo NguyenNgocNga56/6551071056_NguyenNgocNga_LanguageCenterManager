@@ -47,6 +47,72 @@ module Database =
         | :? DBNull -> 0
         | v -> Convert.ToInt32(v)
 
+    let parseDaysOfWeek (daysStr: string) : Set<DayOfWeek> =
+        daysStr.Split([|'-'; ','; ' '|], StringSplitOptions.RemoveEmptyEntries)
+        |> Array.choose (fun token ->
+            match token.Trim().ToUpperInvariant() with
+            | "T2" | "2" | "MON" -> Some DayOfWeek.Monday
+            | "T3" | "3" | "TUE" -> Some DayOfWeek.Tuesday
+            | "T4" | "4" | "WED" -> Some DayOfWeek.Wednesday
+            | "T5" | "5" | "THU" -> Some DayOfWeek.Thursday
+            | "T6" | "6" | "FRI" -> Some DayOfWeek.Friday
+            | "T7" | "7" | "SAT" -> Some DayOfWeek.Saturday
+            | "CN" | "SUN" -> Some DayOfWeek.Sunday
+            | _ -> None)
+        |> Set.ofArray
+
+    let dayOfWeekLabel (d: DayOfWeek) =
+        match d with
+        | DayOfWeek.Monday -> "Thứ 2"
+        | DayOfWeek.Tuesday -> "Thứ 3"
+        | DayOfWeek.Wednesday -> "Thứ 4"
+        | DayOfWeek.Thursday -> "Thứ 5"
+        | DayOfWeek.Friday -> "Thứ 6"
+        | DayOfWeek.Saturday -> "Thứ 7"
+        | DayOfWeek.Sunday -> "Chủ nhật"
+        | _ -> ""
+
+    let generateSessionsForClass (conn: SqliteConnection) (tx: SqliteTransaction option) (classId: int) (startDateStr: string) (daysStr: string) (totalSessions: int) (isCompleted: bool) =
+        use delCmd = conn.CreateCommand()
+        tx |> Option.iter (fun t -> delCmd.Transaction <- t)
+        delCmd.CommandText <- "DELETE FROM ClassSessions WHERE ClassId = @cid;"
+        delCmd.Parameters.AddWithValue("@cid", classId) |> ignore
+        delCmd.ExecuteNonQuery() |> ignore
+
+        let targetDays =
+            let parsed = parseDaysOfWeek daysStr
+            if parsed.IsEmpty then set [ DayOfWeek.Monday; DayOfWeek.Wednesday; DayOfWeek.Friday ] else parsed
+
+        let mutable dt =
+            match DateTime.TryParse(startDateStr) with
+            | true, d -> d
+            | _ -> DateTime.Today
+
+        let mutable count = 0
+        let mutable guard = 0
+        let countToGen = max 1 totalSessions
+        while count < countToGen && guard < 1000 do
+            if targetDays.Contains(dt.DayOfWeek) then
+                count <- count + 1
+                let status =
+                    if isCompleted then "Đã học"
+                    elif dt.Date < DateTime.Today then "Đã học"
+                    else "Sắp tới"
+                use ins = conn.CreateCommand()
+                tx |> Option.iter (fun t -> ins.Transaction <- t)
+                ins.CommandText <- """
+                    INSERT INTO ClassSessions (ClassId, SessionNumber, SessionDate, DayOfWeekLabel, Status)
+                    VALUES (@cid, @sn, @sd, @dl, @st);
+                """
+                ins.Parameters.AddWithValue("@cid", classId) |> ignore
+                ins.Parameters.AddWithValue("@sn", count) |> ignore
+                ins.Parameters.AddWithValue("@sd", dt.ToString("yyyy-MM-dd")) |> ignore
+                ins.Parameters.AddWithValue("@dl", dayOfWeekLabel dt.DayOfWeek) |> ignore
+                ins.Parameters.AddWithValue("@st", status) |> ignore
+                ins.ExecuteNonQuery() |> ignore
+            dt <- dt.AddDays(1.0)
+            guard <- guard + 1
+
     let private createSchema (conn: SqliteConnection) =
         let sql = """
 CREATE TABLE IF NOT EXISTS SystemConfig (
@@ -134,7 +200,19 @@ CREATE TABLE IF NOT EXISTS Classes (
     StartDate TEXT NOT NULL,
     EndDate TEXT NOT NULL,
     MaxStudents INTEGER NOT NULL,
-    Status TEXT NOT NULL
+    Status TEXT NOT NULL,
+    IsUnlockedForEdit INTEGER NOT NULL DEFAULT 0,
+    UnlockReason TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ClassSessions (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ClassId INTEGER NOT NULL REFERENCES Classes(Id) ON DELETE CASCADE,
+    SessionNumber INTEGER NOT NULL,
+    SessionDate TEXT NOT NULL,
+    DayOfWeekLabel TEXT NOT NULL,
+    Status TEXT NOT NULL DEFAULT 'Sắp tới',
+    UNIQUE(ClassId, SessionNumber)
 );
 
 CREATE TABLE IF NOT EXISTS Enrollments (
@@ -312,10 +390,40 @@ INSERT INTO AuditLogs (Username, UserRole, Action, EntityType, EntityId, Details
 ('quanly', 'QuanLy', 'LẬP PHIẾU THU', 'PaymentReceipt', 'PT-20260925-001', 'Thu 4,000,000đ của học viên Nguyễn Văn An (IELTS-K01).', '2026-09-25 14:20:00');
 """
 
+    let private ensureMigrationsAndSessions (conn: SqliteConnection) =
+        // Safe migration for existing DBs
+        let mutable hasUnlockCol = false
+        use pragma = conn.CreateCommand()
+        pragma.CommandText <- "PRAGMA table_info(Classes);"
+        use r = pragma.ExecuteReader()
+        while r.Read() do
+            if r.GetString(1) = "IsUnlockedForEdit" then hasUnlockCol <- true
+        r.Close()
+        if not hasUnlockCol then
+            execNonQuery conn "ALTER TABLE Classes ADD COLUMN IsUnlockedForEdit INTEGER NOT NULL DEFAULT 0;"
+            execNonQuery conn "ALTER TABLE Classes ADD COLUMN UnlockReason TEXT NOT NULL DEFAULT '';"
+
+        // Backfill ClassSessions if empty
+        if execScalarInt conn "SELECT COUNT(*) FROM ClassSessions" = 0 then
+            let classRows =
+                use cCmd = conn.CreateCommand()
+                cCmd.CommandText <- """
+                    SELECT c.Id, c.StartDate, sh.DaysOfWeek, co.TotalSessions, c.Status
+                    FROM Classes c
+                    JOIN Shifts sh ON c.ShiftId = sh.Id
+                    JOIN Courses co ON c.CourseId = co.Id;
+                """
+                use cr = cCmd.ExecuteReader()
+                [ while cr.Read() do
+                    yield (cr.GetInt32(0), cr.GetString(1), cr.GetString(2), cr.GetInt32(3), cr.GetString(4) = "Đã kết thúc") ]
+            for (cid, sd, days, tot, isDone) in classRows do
+                generateSessionsForClass conn None cid sd days tot isDone
+
     let initialize () =
         use conn = getConnection()
         createSchema conn
         seedDemoData conn
+        ensureMigrationsAndSessions conn
 
     let backupDatabase (destPath: string) : Result<string, string> =
         try

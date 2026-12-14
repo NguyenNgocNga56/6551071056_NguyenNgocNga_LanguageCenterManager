@@ -109,25 +109,31 @@
                                 <DataGridTextColumn Header="Khai giảng" Binding="{Binding StartDate}" Width="95" />
                                 <DataGridTextColumn Header="Kết thúc" Binding="{Binding EndDate}" Width="95" />
                                 <DataGridTextColumn Header="Sĩ số" Binding="{Binding CapacityDisplay}" Width="75" />
-                                <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="*" />
+                                <DataGridTextColumn Header="Trạng thái" Binding="{Binding EffectiveStatusDisplay}" Width="*" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </Border>
 
-                    <!-- Chi tiết Lớp học đã chọn -->
+                    <!-- Chi tiết Lớp học đã chọn + Mở khóa RB15 -->
                     <Border Classes="card" Grid.Row="1" Padding="14">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="Chi tiết Lớp học đã chọn" Classes="sectionTitle" Margin="0,0,0,2" />
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Chi tiết Lớp học đã chọn" Classes="sectionTitle" Margin="0" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasSelectedClass}">
+                                    <TextBox Text="{Binding UnlockReason}" PlaceholderText="Lý do mở khóa (RB15)..." Width="190" />
+                                    <Button Content="Mở khóa lớp (RB15)" Command="{Binding UnlockClassCommand}" Background="#D97706" Foreground="White" Padding="10,5" CornerRadius="5" FontSize="12" />
+                                </StackPanel>
+                            </Grid>
                             <TextBlock Text="Nhấp vào một lớp học ở bảng trên để xem thông tin chi tiết." Foreground="#64748B" FontSize="12.5" IsVisible="{Binding !HasSelectedClass}" />
                             <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="6" IsVisible="{Binding HasSelectedClass}">
                                 <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Text="Mã / Tên lớp" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.DisplayLabel}" FontWeight="SemiBold" TextWrapping="Wrap" /></StackPanel>
                                 <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Text="Khóa học" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.CourseName}" FontWeight="Medium" TextWrapping="Wrap" /></StackPanel>
                                 <StackPanel Grid.Row="0" Grid.Column="2"><TextBlock Text="Giảng viên" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.TeacherName}" FontWeight="Medium" /></StackPanel>
-                                <StackPanel Grid.Row="0" Grid.Column="3"><TextBlock Text="Phòng &amp; Trạng thái" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.RoomName}" FontWeight="Medium" /></StackPanel>
+                                <StackPanel Grid.Row="0" Grid.Column="3"><TextBlock Text="Phòng học" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.RoomName}" FontWeight="Medium" /></StackPanel>
                                 <StackPanel Grid.Row="1" Grid.Column="0"><TextBlock Text="Ca &amp; Lịch học" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.ScheduleDisplay}" /></StackPanel>
                                 <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Text="Khai giảng" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.StartDate}" /></StackPanel>
                                 <StackPanel Grid.Row="1" Grid.Column="2"><TextBlock Text="Kết thúc" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.EndDate}" /></StackPanel>
-                                <StackPanel Grid.Row="1" Grid.Column="3"><TextBlock Text="Sĩ số / Trạng thái" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.Status}" FontWeight="SemiBold" Foreground="#2563EB" /></StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="3"><TextBlock Text="Trạng thái" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedClass.EffectiveStatusDisplay}" FontWeight="SemiBold" Foreground="#2563EB" /></StackPanel>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -136,7 +142,7 @@
                 <Border Classes="card" Grid.Column="1" Width="340" IsVisible="{Binding IsCreateClassOpen}">
                     <ScrollViewer>
                         <StackPanel Spacing="6">
-                            <TextBlock Text="Mở Lớp mới (RB04-RB07)" Classes="sectionTitle" />
+                            <TextBlock Text="Thêm / Sửa Lớp học (RB04-RB07)" Classes="sectionTitle" />
                             <TextBlock Text="Mã lớp" Classes="fieldLabel" />
                             <TextBox Text="{Binding ClassCode}" PlaceholderText="VD: IELTS-K03" />
                             <TextBlock Text="Tên lớp" Classes="fieldLabel" />
@@ -163,8 +169,10 @@
                             <DatePicker SelectedDate="{Binding ClassEndDate}" HorizontalAlignment="Stretch" />
                             <TextBlock Text="Sĩ số tối đa (RB07)" Classes="fieldLabel" />
                             <NumericUpDown Value="{Binding ClassMaxStudents}" Minimum="1" Maximum="100" />
-                            <Button Content="Lưu &amp; Xếp lịch" Command="{Binding CreateClassCommand}" Background="#059669" Foreground="White"
-                                    Padding="12,9" CornerRadius="6" Margin="0,8,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,8,0,0">
+                                <Button Grid.Column="0" Content="+ Mở lớp mới" Command="{Binding CreateClassCommand}" Background="#059669" Foreground="White" Padding="10,9" CornerRadius="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                <Button Grid.Column="1" Content="Cập nhật lớp" Command="{Binding UpdateClassCommand}" Background="#2563EB" Foreground="White" Padding="10,9" CornerRadius="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                            </Grid>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
@@ -343,11 +351,14 @@
                                 <TextBox Text="{Binding StudentDob}" />
                                 <TextBlock Text="Điểm thi đầu vào (0 - 10)" Classes="fieldLabel" />
                                 <NumericUpDown Value="{Binding StudentEntryScore}" Minimum="0" Maximum="10" Increment="0.5" />
-                                <Button Content="Lưu Học viên" Command="{Binding AddStudentCommand}" Background="#059669" Foreground="White" Padding="12,9" CornerRadius="6" Margin="0,6,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,6,0,0">
+                                    <Button Grid.Column="0" Content="+ Thêm mới" Command="{Binding AddStudentCommand}" Background="#059669" Foreground="White" Padding="10,9" CornerRadius="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button Grid.Column="1" Content="Cập nhật" Command="{Binding UpdateStudentCommand}" Background="#2563EB" Foreground="White" Padding="10,9" CornerRadius="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                </Grid>
                             </StackPanel>
 
                             <StackPanel Spacing="6" IsVisible="{Binding IsTeachersSubTab}">
-                                <TextBlock Text="Thêm Giảng viên mới (Tự tạo TK)" Classes="sectionTitle" />
+                                <TextBlock Text="Thêm / Sửa Giảng viên" Classes="sectionTitle" />
                                 <TextBlock Text="Mã giảng viên" Classes="fieldLabel" />
                                 <TextBox Text="{Binding TeacherCode}" PlaceholderText="VD: GV003" />
                                 <TextBlock Text="Họ và tên" Classes="fieldLabel" />
@@ -362,7 +373,10 @@
                                 <TextBox Text="{Binding TeacherCert}" />
                                 <TextBlock Text="Mức lương / giờ (VNĐ)" Classes="fieldLabel" />
                                 <NumericUpDown Value="{Binding TeacherRate}" Minimum="0" Increment="50000" FormatString="N0" />
-                                <Button Content="Lưu Giảng viên" Command="{Binding AddTeacherCommand}" Background="#2563EB" Foreground="White" Padding="12,9" CornerRadius="6" Margin="0,6,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,6,0,0">
+                                    <Button Grid.Column="0" Content="+ Thêm mới" Command="{Binding AddTeacherCommand}" Background="#059669" Foreground="White" Padding="10,9" CornerRadius="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                    <Button Grid.Column="1" Content="Cập nhật" Command="{Binding UpdateTeacherCommand}" Background="#2563EB" Foreground="White" Padding="10,9" CornerRadius="6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                </Grid>
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
@@ -386,20 +400,32 @@
                         </Grid>
                     </StackPanel>
 
-                    <StackPanel IsVisible="{Binding IsTeachersSubTab}" Spacing="6">
-                        <TextBlock Text="Chi tiết Hồ sơ Giảng viên đã chọn" Classes="sectionTitle" Margin="0" />
-                        <TextBlock Text="Nhấp vào một giảng viên trong bảng trên để xem đầy đủ thông tin." Foreground="#64748B" FontSize="12.5" IsVisible="{Binding !HasSelectedTeacher}" />
-                        <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="6" IsVisible="{Binding HasSelectedTeacher}">
-                            <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Text="Mã giảng viên" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.Code}" FontWeight="SemiBold" Foreground="#2563EB" /></StackPanel>
-                            <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Text="Họ và tên" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.FullName}" FontWeight="SemiBold" /></StackPanel>
-                            <StackPanel Grid.Row="0" Grid.Column="2"><TextBlock Text="Số điện thoại" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.Phone}" /></StackPanel>
-                            <StackPanel Grid.Row="0" Grid.Column="3"><TextBlock Text="Email" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.Email}" TextWrapping="Wrap" /></StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="0"><TextBlock Text="Trình độ" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.Qualification}" TextWrapping="Wrap" /></StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Text="Chứng chỉ" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.Certificate}" FontWeight="Medium" TextWrapping="Wrap" /></StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="2"><TextBlock Text="Mức lương / giờ" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.HourlyRate, StringFormat='{}{0:N0} đ'}" FontWeight="SemiBold" /></StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="3"><TextBlock Text="Trạng thái" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.StatusDisplay}" FontWeight="SemiBold" Foreground="#059669" /></StackPanel>
-                        </Grid>
-                    </StackPanel>
+                    <Grid ColumnDefinitions="*,1.1*" ColumnSpacing="14" IsVisible="{Binding IsTeachersSubTab}">
+                        <StackPanel Grid.Column="0" Spacing="6">
+                            <TextBlock Text="Chi tiết Hồ sơ Giảng viên đã chọn" Classes="sectionTitle" Margin="0" />
+                            <TextBlock Text="Nhấp vào một giảng viên trong bảng trên để xem đầy đủ thông tin." Foreground="#64748B" FontSize="12.5" IsVisible="{Binding !HasSelectedTeacher}" />
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4" IsVisible="{Binding HasSelectedTeacher}">
+                                <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Text="Mã / Họ tên" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.DisplayLabel}" FontWeight="SemiBold" Foreground="#2563EB" TextWrapping="Wrap" /></StackPanel>
+                                <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Text="SĐT / Email" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.Phone}" /><TextBlock Text="{Binding SelectedTeacher.Email}" FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap" /></StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="0"><TextBlock Text="Trình độ" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.Qualification}" TextWrapping="Wrap" /></StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Text="Chứng chỉ" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.Certificate}" FontWeight="Medium" TextWrapping="Wrap" /></StackPanel>
+                                <StackPanel Grid.Row="2" Grid.Column="0"><TextBlock Text="Mức lương / giờ" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.HourlyRate, StringFormat='{}{0:N0} đ'}" FontWeight="SemiBold" /></StackPanel>
+                                <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Text="Trạng thái" Classes="fieldLabel" /><TextBlock Text="{Binding SelectedTeacher.StatusDisplay}" FontWeight="SemiBold" Foreground="#059669" /></StackPanel>
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Bảng Lương Giảng viên (1.5 giờ/buổi đã dạy)" Classes="sectionTitle" Margin="0" />
+                            <DataGrid ItemsSource="{Binding PayrollRows}" AutoGenerateColumns="False" IsReadOnly="True" Height="130">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Giảng viên" Binding="{Binding TeacherName}" Width="140" />
+                                    <DataGridTextColumn Header="Số buổi" Binding="{Binding SessionsTaught}" Width="70" />
+                                    <DataGridTextColumn Header="Số giờ" Binding="{Binding HoursTaught, StringFormat='{}{0:0.#}h'}" Width="70" />
+                                    <DataGridTextColumn Header="Tổng lương" Binding="{Binding TotalSalary, StringFormat='{}{0:N0} đ'}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
             </Border>
         </Grid>
@@ -421,7 +447,8 @@
                             <TextBox Grid.Column="2" Text="{Binding CourseDesc}" PlaceholderText="Mô tả..." />
                         </Grid>
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="+ Thêm Khóa học" Command="{Binding AddCourseCommand}" Background="#2563EB" Foreground="White" Padding="10,6" CornerRadius="6" />
+                            <Button Content="+ Thêm Khóa học" Command="{Binding AddCourseCommand}" Background="#059669" Foreground="White" Padding="10,6" CornerRadius="6" />
+                            <Button Content="Cập nhật Khóa" Command="{Binding UpdateCourseCommand}" Background="#2563EB" Foreground="White" Padding="10,6" CornerRadius="6" />
                             <Button Content="Ngừng mở (RB17)" Command="{Binding SoftDeleteCourseCommand}" Background="#DC2626" Foreground="White" Padding="10,6" CornerRadius="6" />
                         </StackPanel>
                     </StackPanel>
@@ -443,14 +470,15 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
                             <TextBlock Text="Phòng học" Classes="sectionTitle" Margin="0" />
-                            <Grid ColumnDefinitions="*,85,*,Auto" ColumnSpacing="6">
+                            <Grid ColumnDefinitions="*,85,*,Auto,Auto" ColumnSpacing="6">
                                 <TextBox Grid.Column="0" Text="{Binding RoomName}" PlaceholderText="Tên phòng" />
                                 <NumericUpDown Grid.Column="1" Value="{Binding RoomCapacity}" Minimum="1" Maximum="100" />
                                 <TextBox Grid.Column="2" Text="{Binding RoomLocation}" PlaceholderText="Vị trí" />
-                                <Button Grid.Column="3" Content="Thêm" Command="{Binding AddRoomCommand}" Background="#2563EB" Foreground="White" Padding="10,6" CornerRadius="6" />
+                                <Button Grid.Column="3" Content="Thêm" Command="{Binding AddRoomCommand}" Background="#059669" Foreground="White" Padding="10,6" CornerRadius="6" />
+                                <Button Grid.Column="4" Content="Sửa" Command="{Binding UpdateRoomCommand}" Background="#2563EB" Foreground="White" Padding="10,6" CornerRadius="6" />
                             </Grid>
                         </StackPanel>
-                        <DataGrid ItemsSource="{Binding Rooms}" AutoGenerateColumns="False" IsReadOnly="True">
+                        <DataGrid ItemsSource="{Binding Rooms}" SelectedItem="{Binding SelectedRoom}" AutoGenerateColumns="False" IsReadOnly="True">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Phòng" Binding="{Binding Name}" Width="105" />
                                 <DataGridTextColumn Header="Sức chứa" Binding="{Binding Capacity}" Width="80" />
@@ -464,14 +492,15 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8">
                             <TextBlock Text="Ca học" Classes="sectionTitle" Margin="0" />
-                            <Grid ColumnDefinitions="*,*,*,Auto" ColumnSpacing="6">
+                            <Grid ColumnDefinitions="*,*,*,Auto,Auto" ColumnSpacing="6">
                                 <TextBox Grid.Column="0" Text="{Binding ShiftName}" PlaceholderText="Tên ca" />
                                 <TextBox Grid.Column="1" Text="{Binding ShiftDays}" PlaceholderText="Thứ (T2-T4-T6)" />
                                 <TextBox Grid.Column="2" Text="{Binding ShiftTime}" PlaceholderText="Giờ" />
-                                <Button Grid.Column="3" Content="Thêm" Command="{Binding AddShiftCommand}" Background="#2563EB" Foreground="White" Padding="10,6" CornerRadius="6" />
+                                <Button Grid.Column="3" Content="Thêm" Command="{Binding AddShiftCommand}" Background="#059669" Foreground="White" Padding="10,6" CornerRadius="6" />
+                                <Button Grid.Column="4" Content="Sửa" Command="{Binding UpdateShiftCommand}" Background="#2563EB" Foreground="White" Padding="10,6" CornerRadius="6" />
                             </Grid>
                         </StackPanel>
-                        <DataGrid ItemsSource="{Binding Shifts}" AutoGenerateColumns="False" IsReadOnly="True">
+                        <DataGrid ItemsSource="{Binding Shifts}" SelectedItem="{Binding SelectedShift}" AutoGenerateColumns="False" IsReadOnly="True">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Tên ca" Binding="{Binding Name}" Width="125" />
                                 <DataGridTextColumn Header="Thứ" Binding="{Binding DaysOfWeek}" Width="90" />

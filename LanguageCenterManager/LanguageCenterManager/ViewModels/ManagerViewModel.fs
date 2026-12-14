@@ -27,6 +27,8 @@ type ManagerViewModel(currentUser: UserAccount) as this =
     let receipts = ObservableCollection<PaymentReceipt>()
     let transferRequests = ObservableCollection<TransferRequest>()
     let revenueRows = ObservableCollection<RevenueByCourseRow>()
+    let payrollRows = ObservableCollection<TeacherPayrollRow>()
+    let selectedClassSessions = ObservableCollection<ClassSession>()
 
     let mutable revenueSeries: ISeries[] = [||]
     let mutable xAxes: Axis[] = [||]
@@ -44,12 +46,15 @@ type ManagerViewModel(currentUser: UserAccount) as this =
 
     // Selected items
     let mutable selectedCourse = Unchecked.defaultof<Course>
+    let mutable selectedRoom = Unchecked.defaultof<Room>
+    let mutable selectedShift = Unchecked.defaultof<Shift>
     let mutable selectedTeacher = Unchecked.defaultof<Teacher>
     let mutable selectedStudent = Unchecked.defaultof<Student>
     let mutable selectedClass = Unchecked.defaultof<ClassInfo>
     let mutable selectedEnrollment = Unchecked.defaultof<Enrollment>
     let mutable selectedReceipt = Unchecked.defaultof<PaymentReceipt>
     let mutable selectedTransferRequest = Unchecked.defaultof<TransferRequest>
+    let mutable unlockReason = ""
 
     // Form: Course
     let mutable courseCode = ""
@@ -159,6 +164,9 @@ type ManagerViewModel(currentUser: UserAccount) as this =
         revenueRows.Clear()
         for row in rep do revenueRows.Add(row)
 
+        payrollRows.Clear()
+        for pr in BusinessService.getTeacherPayroll() do payrollRows.Add(pr)
+
         let totExp = rep |> List.sumBy (fun x -> x.TotalExpected)
         let totCol = rep |> List.sumBy (fun x -> x.TotalCollected)
         let totDebt = rep |> List.sumBy (fun x -> x.TotalDebt)
@@ -244,6 +252,8 @@ type ManagerViewModel(currentUser: UserAccount) as this =
     member _.Receipts = receipts
     member _.TransferRequests = transferRequests
     member _.RevenueRows = revenueRows
+    member _.PayrollRows = payrollRows
+    member _.SelectedClassSessions = selectedClassSessions
     member _.PaymentMethods = [| "Tiền mặt"; "Chuyển khoản"; "Thẻ POS" |]
 
     member _.RevenueSeries with get () = revenueSeries and set v = this.SetProperty(&revenueSeries, v) |> ignore
@@ -261,12 +271,49 @@ type ManagerViewModel(currentUser: UserAccount) as this =
     member _.ActiveClassesCount with get () = activeClassesCount and set v = this.SetProperty(&activeClassesCount, v) |> ignore
     member _.PendingRequestsCount with get () = pendingRequestsCount and set v = this.SetProperty(&pendingRequestsCount, v) |> ignore
 
-    member _.SelectedCourse with get () = selectedCourse and set v = this.SetProperty(&selectedCourse, v) |> ignore
+    member _.SelectedCourse
+        with get () = selectedCourse
+        and set v =
+            this.SetProperty(&selectedCourse, v) |> ignore
+            if not (obj.ReferenceEquals(v, null)) then
+                this.CourseCode <- v.Code
+                this.CourseName <- v.Name
+                this.CourseLevel <- v.Level
+                this.CourseFee <- v.TuitionFee
+                this.CourseSessions <- v.TotalSessions
+                this.CourseDesc <- v.Description
+
+    member _.SelectedRoom
+        with get () = selectedRoom
+        and set v =
+            this.SetProperty(&selectedRoom, v) |> ignore
+            if not (obj.ReferenceEquals(v, null)) then
+                this.RoomName <- v.Name
+                this.RoomCapacity <- v.Capacity
+                this.RoomLocation <- v.Location
+
+    member _.SelectedShift
+        with get () = selectedShift
+        and set v =
+            this.SetProperty(&selectedShift, v) |> ignore
+            if not (obj.ReferenceEquals(v, null)) then
+                this.ShiftName <- v.Name
+                this.ShiftDays <- v.DaysOfWeek
+                this.ShiftTime <- v.TimeRange
+
     member _.SelectedTeacher
         with get () = selectedTeacher
         and set v =
             this.SetProperty(&selectedTeacher, v) |> ignore
             this.OnPropertyChanged("HasSelectedTeacher")
+            if not (obj.ReferenceEquals(v, null)) then
+                this.TeacherCode <- v.Code
+                this.TeacherName <- v.FullName
+                this.TeacherPhone <- v.Phone
+                this.TeacherEmail <- v.Email
+                this.TeacherQual <- v.Qualification
+                this.TeacherCert <- v.Certificate
+                this.TeacherRate <- v.HourlyRate
     member _.HasSelectedTeacher = not (obj.ReferenceEquals(selectedTeacher, null))
 
     member _.SelectedStudent
@@ -274,6 +321,13 @@ type ManagerViewModel(currentUser: UserAccount) as this =
         and set v =
             this.SetProperty(&selectedStudent, v) |> ignore
             this.OnPropertyChanged("HasSelectedStudent")
+            if not (obj.ReferenceEquals(v, null)) then
+                this.StudentCode <- v.Code
+                this.StudentName <- v.FullName
+                this.StudentPhone <- v.Phone
+                this.StudentEmail <- v.Email
+                this.StudentDob <- v.DateOfBirth
+                this.StudentEntryScore <- v.EntryScore
     member _.HasSelectedStudent = not (obj.ReferenceEquals(selectedStudent, null))
 
     member _.SelectedClass
@@ -281,7 +335,20 @@ type ManagerViewModel(currentUser: UserAccount) as this =
         and set v =
             this.SetProperty(&selectedClass, v) |> ignore
             this.OnPropertyChanged("HasSelectedClass")
+            selectedClassSessions.Clear()
+            if not (obj.ReferenceEquals(v, null)) then
+                for cs in BusinessService.getClassSessions v.Id do selectedClassSessions.Add(cs)
+                this.ClassCode <- v.Code
+                this.ClassName <- v.Name
+                this.ClassMaxStudents <- v.MaxStudents
+                match DateTime.TryParse(v.StartDate) with true, d -> this.ClassStartDate <- DateTimeOffset(d) | _ -> ()
+                match DateTime.TryParse(v.EndDate) with true, d -> this.ClassEndDate <- DateTimeOffset(d) | _ -> ()
+                courses |> Seq.tryFind (fun c -> c.Id = v.CourseId) |> Option.iter (fun c -> this.ClassCourse <- c)
+                allTeachers |> List.tryFind (fun t -> t.Id = v.TeacherId) |> Option.iter (fun t -> this.ClassTeacher <- t)
+                rooms |> Seq.tryFind (fun r -> r.Id = v.RoomId) |> Option.iter (fun r -> this.ClassRoom <- r)
+                shifts |> Seq.tryFind (fun s -> s.Id = v.ShiftId) |> Option.iter (fun s -> this.ClassShift <- s)
     member _.HasSelectedClass = not (obj.ReferenceEquals(selectedClass, null))
+    member _.UnlockReason with get () = unlockReason and set v = this.SetProperty(&unlockReason, v) |> ignore
 
     member _.SelectedEnrollment
         with get () = selectedEnrollment
@@ -359,6 +426,16 @@ type ManagerViewModel(currentUser: UserAccount) as this =
             | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
         )
 
+    member _.UpdateCourseCommand =
+        ActionCommand(fun _ ->
+            if obj.ReferenceEquals(selectedCourse, null) then
+                this.SetStatus(&statusMessage, &isErrorStatus, "Vui lòng chọn khóa học cần sửa.", true)
+            else
+                match BusinessService.saveCourse (Some selectedCourse.Id) courseCode courseName courseLevel courseFee courseSessions courseDesc currentUser.Username with
+                | Ok msg -> reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
+                | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+        )
+
     member _.SoftDeleteCourseCommand =
         ActionCommand(fun _ ->
             if obj.ReferenceEquals(selectedCourse, null) then
@@ -376,6 +453,16 @@ type ManagerViewModel(currentUser: UserAccount) as this =
             | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
         )
 
+    member _.UpdateRoomCommand =
+        ActionCommand(fun _ ->
+            if obj.ReferenceEquals(selectedRoom, null) then
+                this.SetStatus(&statusMessage, &isErrorStatus, "Vui lòng chọn phòng học cần sửa.", true)
+            else
+                match BusinessService.updateRoom selectedRoom.Id roomName roomCapacity roomLocation currentUser.Username with
+                | Ok msg -> reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
+                | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+        )
+
     member _.AddShiftCommand =
         ActionCommand(fun _ ->
             match BusinessService.addShift shiftName shiftDays shiftTime currentUser.Username with
@@ -383,11 +470,31 @@ type ManagerViewModel(currentUser: UserAccount) as this =
             | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
         )
 
+    member _.UpdateShiftCommand =
+        ActionCommand(fun _ ->
+            if obj.ReferenceEquals(selectedShift, null) then
+                this.SetStatus(&statusMessage, &isErrorStatus, "Vui lòng chọn ca học cần sửa.", true)
+            else
+                match BusinessService.updateShift selectedShift.Id shiftName shiftDays shiftTime currentUser.Username with
+                | Ok msg -> reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
+                | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+        )
+
     member _.AddTeacherCommand =
         ActionCommand(fun _ ->
             match BusinessService.createTeacher teacherCode teacherName teacherPhone teacherEmail teacherQual teacherCert teacherRate currentUser.Username with
             | Ok msg -> this.TeacherCode <- ""; this.TeacherName <- ""; this.TeacherPhone <- ""; this.TeacherEmail <- ""; reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
             | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+        )
+
+    member _.UpdateTeacherCommand =
+        ActionCommand(fun _ ->
+            if obj.ReferenceEquals(selectedTeacher, null) then
+                this.SetStatus(&statusMessage, &isErrorStatus, "Vui lòng chọn giảng viên cần sửa.", true)
+            else
+                match BusinessService.updateTeacher selectedTeacher.Id teacherName teacherPhone teacherEmail teacherQual teacherCert teacherRate currentUser.Username with
+                | Ok msg -> reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
+                | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
         )
 
     member _.SoftDeleteTeacherCommand =
@@ -405,6 +512,16 @@ type ManagerViewModel(currentUser: UserAccount) as this =
             match BusinessService.createStudent studentCode studentName studentPhone studentEmail studentDob studentEntryScore currentUser.Username with
             | Ok msg -> this.StudentCode <- ""; this.StudentName <- ""; this.StudentPhone <- ""; this.StudentEmail <- ""; reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
             | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+        )
+
+    member _.UpdateStudentCommand =
+        ActionCommand(fun _ ->
+            if obj.ReferenceEquals(selectedStudent, null) then
+                this.SetStatus(&statusMessage, &isErrorStatus, "Vui lòng chọn học viên cần sửa.", true)
+            else
+                match BusinessService.updateStudent selectedStudent.Id studentName studentPhone studentEmail studentDob studentEntryScore currentUser.Username with
+                | Ok msg -> reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
+                | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
         )
 
     member _.SoftDeleteStudentCommand =
@@ -427,6 +544,30 @@ type ManagerViewModel(currentUser: UserAccount) as this =
                     this.ClassCode <- ""; this.ClassName <- ""
                     this.IsCreateClassOpen <- false
                     reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
+                | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+        )
+
+    member _.UpdateClassCommand =
+        ActionCommand(fun _ ->
+            if obj.ReferenceEquals(selectedClass, null) then
+                this.SetStatus(&statusMessage, &isErrorStatus, "Vui lòng chọn lớp học cần sửa.", true)
+            elif obj.ReferenceEquals(classCourse, null) || obj.ReferenceEquals(classTeacher, null) || obj.ReferenceEquals(classRoom, null) || obj.ReferenceEquals(classShift, null) then
+                this.SetStatus(&statusMessage, &isErrorStatus, "Vui lòng chọn đầy đủ Khóa học, Giảng viên, Phòng học và Ca học.", true)
+            else
+                match BusinessService.updateClass selectedClass.Id className classCourse.Id classTeacher.Id classRoom.Id classShift.Id classStartDate.DateTime classEndDate.DateTime classMaxStudents currentUser.Username with
+                | Ok msg ->
+                    this.IsCreateClassOpen <- false
+                    reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
+                | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
+        )
+
+    member _.UnlockClassCommand =
+        ActionCommand(fun _ ->
+            if obj.ReferenceEquals(selectedClass, null) then
+                this.SetStatus(&statusMessage, &isErrorStatus, "Vui lòng chọn lớp đã kết thúc cần mở khóa.", true)
+            else
+                match BusinessService.unlockCompletedClass selectedClass.Id unlockReason currentUser.Username with
+                | Ok msg -> this.UnlockReason <- ""; reloadAll(); this.SetStatus(&statusMessage, &isErrorStatus, msg, false)
                 | Error err -> this.SetStatus(&statusMessage, &isErrorStatus, err, true)
         )
 

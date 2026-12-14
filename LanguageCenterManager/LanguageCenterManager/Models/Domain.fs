@@ -154,10 +154,15 @@ type ClassInfo = {
     MaxStudents: int
     CurrentStudents: int
     Status: string
+    IsUnlockedForEdit: bool
+    UnlockReason: string
 } with
     member this.ScheduleDisplay = sprintf "%s (%s)" this.DaysOfWeek this.TimeRange
     member this.CapacityDisplay = sprintf "%d / %d" this.CurrentStudents this.MaxStudents
     member this.DisplayLabel = sprintf "%s - %s (%d/%d HV)" this.Code this.Name this.CurrentStudents this.MaxStudents
+    member this.EffectiveStatusDisplay =
+        if this.Status = ClassStatus.Completed && this.IsUnlockedForEdit then "Đã kết thúc (Mở khóa)"
+        else this.Status
 
 [<CLIMutable>]
 type Enrollment = {
@@ -279,4 +284,30 @@ type RevenueByCourseRow = {
     TotalDebt: decimal
     PassCount: int
     FailCount: int
+}
+
+[<CLIMutable>]
+type ClassSession = {
+    Id: int
+    ClassId: int
+    ClassCode: string
+    ClassName: string
+    TimeRange: string
+    RoomName: string
+    TeacherName: string
+    SessionNumber: int
+    SessionDate: string
+    DayOfWeekLabel: string
+    Status: string
+}
+
+[<CLIMutable>]
+type TeacherPayrollRow = {
+    TeacherId: int
+    TeacherCode: string
+    TeacherName: string
+    HourlyRate: decimal
+    SessionsTaught: int
+    HoursTaught: float
+    TotalSalary: decimal
 }

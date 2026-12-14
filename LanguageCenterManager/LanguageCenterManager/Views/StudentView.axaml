@@ -54,6 +54,29 @@
             </Border>
         </Grid>
 
+        <!-- SECTION 1B: DETAILED SESSION SCHEDULE -->
+        <Border Classes="card" Grid.Row="1" IsVisible="{Binding IsScheduleSection}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                    <TextBlock Text="Thời khóa biểu Chi tiết từng Buổi học (RB03)" Classes="sectionTitle" Margin="0" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="Làm mới" Command="{Binding RefreshCommand}" Padding="10,5" CornerRadius="6" />
+                </Grid>
+                <DataGrid ItemsSource="{Binding MySessions}" AutoGenerateColumns="False" IsReadOnly="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Ngày học" Binding="{Binding SessionDate}" Width="110" />
+                        <DataGridTextColumn Header="Thứ" Binding="{Binding DayOfWeekLabel}" Width="85" />
+                        <DataGridTextColumn Header="Khung giờ" Binding="{Binding TimeRange}" Width="125" />
+                        <DataGridTextColumn Header="Mã lớp" Binding="{Binding ClassCode}" Width="100" />
+                        <DataGridTextColumn Header="Tên lớp" Binding="{Binding ClassName}" Width="175" />
+                        <DataGridTextColumn Header="Phòng" Binding="{Binding RoomName}" Width="85" />
+                        <DataGridTextColumn Header="Giảng viên" Binding="{Binding TeacherName}" Width="150" />
+                        <DataGridTextColumn Header="Buổi số" Binding="{Binding SessionNumber}" Width="75" />
+                        <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
+
         <!-- SECTION 2: TUITION, REGISTER & TRANSFER REQUESTS -->
         <Grid Grid.Row="1" ColumnDefinitions="1.3*,*" ColumnSpacing="14" IsVisible="{Binding IsTuitionSection}">
             <Grid Grid.Column="0" RowDefinitions="*,*" RowSpacing="14">

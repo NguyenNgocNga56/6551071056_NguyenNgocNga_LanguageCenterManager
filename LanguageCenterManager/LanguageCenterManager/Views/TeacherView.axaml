@@ -40,6 +40,9 @@
                         <Border Background="#FEF2F2" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="6" Padding="10" IsVisible="{Binding IsClassLocked}">
                             <TextBlock Text="[RB15] Lớp học này đã kết thúc. Hệ thống đã khóa chức năng điểm danh và sửa điểm." Foreground="#B91C1C" FontWeight="SemiBold" FontSize="12.5" />
                         </Border>
+                        <Border Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="6" Padding="10" IsVisible="{Binding IsClassUnlockedNotice}">
+                            <TextBlock Text="[RB15] Lớp đã kết thúc nhưng đã được Quản lý mở khóa tạm thời — Bạn có thể điểm danh và cập nhật điểm." Foreground="#92400E" FontWeight="SemiBold" FontSize="12.5" />
+                        </Border>
                         <Grid ColumnDefinitions="Auto,110,Auto,Auto,*,Auto" ColumnSpacing="10">
                             <TextBlock Grid.Column="0" Text="Buổi thứ:" VerticalAlignment="Center" FontWeight="Medium" />
                             <NumericUpDown Grid.Column="1" Value="{Binding SessionNumber}" Minimum="1" Maximum="60" />
@@ -50,19 +53,51 @@
                         </Grid>
                     </StackPanel>
 
-                    <DataGrid ItemsSource="{Binding AttendanceRows}" AutoGenerateColumns="False" IsEnabled="{Binding IsClassEditable}">
+                    <Grid ColumnDefinitions="*,220" ColumnSpacing="12">
+                        <DataGrid Grid.Column="0" ItemsSource="{Binding AttendanceRows}" AutoGenerateColumns="False" IsEnabled="{Binding IsClassEditable}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Mã HV" Binding="{Binding StudentCode}" IsReadOnly="True" Width="85" />
+                                <DataGridTextColumn Header="Họ và tên" Binding="{Binding StudentName}" IsReadOnly="True" Width="170" />
+                                <DataGridTemplateColumn Header="Trạng thái chuyên cần" Width="165">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding $parent[UserControl].((vm:TeacherViewModel)DataContext).AttendanceStatuses}"
+                                                      SelectedItem="{Binding Status, Mode=TwoWay}" HorizontalAlignment="Stretch" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Ghi chú" Binding="{Binding Note, Mode=TwoWay}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <DockPanel Grid.Column="1">
+                            <TextBlock DockPanel.Dock="Top" Text="Chọn nhanh Buổi học" FontWeight="SemiBold" FontSize="12.5" Margin="0,0,0,6" />
+                            <DataGrid ItemsSource="{Binding ClassSessions}" SelectedItem="{Binding SelectedClassSession}" AutoGenerateColumns="False" IsReadOnly="True">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Buổi" Binding="{Binding SessionNumber}" Width="50" />
+                                    <DataGridTextColumn Header="Ngày" Binding="{Binding SessionDate}" Width="95" />
+                                    <DataGridTextColumn Header="Thứ" Binding="{Binding DayOfWeekLabel}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- Right: Section 3 - Weekly Schedule -->
+            <Border Classes="card" Grid.Column="1" IsVisible="{Binding IsScheduleSection}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Lịch Giảng dạy Chi tiết theo Buổi (Các lớp đang hoạt động)" Classes="sectionTitle" />
+                    <DataGrid ItemsSource="{Binding WeeklySessions}" AutoGenerateColumns="False" IsReadOnly="True">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Mã HV" Binding="{Binding StudentCode}" IsReadOnly="True" Width="90" />
-                            <DataGridTextColumn Header="Họ và tên" Binding="{Binding StudentName}" IsReadOnly="True" Width="190" />
-                            <DataGridTemplateColumn Header="Trạng thái chuyên cần" Width="180">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <ComboBox ItemsSource="{Binding $parent[UserControl].((vm:TeacherViewModel)DataContext).AttendanceStatuses}"
-                                                  SelectedItem="{Binding Status, Mode=TwoWay}" HorizontalAlignment="Stretch" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="Ghi chú" Binding="{Binding Note, Mode=TwoWay}" Width="*" />
+                            <DataGridTextColumn Header="Ngày học" Binding="{Binding SessionDate}" Width="110" />
+                            <DataGridTextColumn Header="Thứ" Binding="{Binding DayOfWeekLabel}" Width="85" />
+                            <DataGridTextColumn Header="Khung giờ" Binding="{Binding TimeRange}" Width="120" />
+                            <DataGridTextColumn Header="Mã lớp" Binding="{Binding ClassCode}" Width="100" />
+                            <DataGridTextColumn Header="Tên lớp" Binding="{Binding ClassName}" Width="170" />
+                            <DataGridTextColumn Header="Phòng" Binding="{Binding RoomName}" Width="85" />
+                            <DataGridTextColumn Header="Buổi số" Binding="{Binding SessionNumber}" Width="75" />
+                            <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status}" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

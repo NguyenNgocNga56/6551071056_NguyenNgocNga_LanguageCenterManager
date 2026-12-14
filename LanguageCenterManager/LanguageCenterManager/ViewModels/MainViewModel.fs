@@ -41,9 +41,11 @@ type MainViewModel() as this =
             | Roles.Teacher -> [
                 { Key = "attendance"; Title = "Lớp dạy & Điểm danh"; Icon = "✅" }
                 { Key = "grading"; Title = "Bảng điểm & Đánh giá"; Icon = "📝" }
+                { Key = "schedule"; Title = "Lịch dạy theo Buổi"; Icon = "📆" }
               ]
             | Roles.Student -> [
-                { Key = "study"; Title = "Lịch học & Điểm số"; Icon = "📅" }
+                { Key = "study"; Title = "Kết quả Học tập"; Icon = "📅" }
+                { Key = "schedule"; Title = "Thời khóa biểu Buổi học"; Icon = "📆" }
                 { Key = "tuition"; Title = "Học phí & Đăng ký"; Icon = "💰" }
               ]
             | _ -> []

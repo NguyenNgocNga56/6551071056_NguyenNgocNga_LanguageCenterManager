@@ -38,13 +38,17 @@ type TeacherViewModel(currentUser: UserAccount) as this =
     let myClasses = ObservableCollection<ClassInfo>()
     let classEnrollments = ObservableCollection<Enrollment>()
     let attendanceRows = ObservableCollection<EditableAttendanceRow>()
+    let classSessions = ObservableCollection<ClassSession>()
+    let weeklySessions = ObservableCollection<ClassSession>()
 
     let mutable selectedClass = Unchecked.defaultof<ClassInfo>
     let mutable selectedEnrollment = Unchecked.defaultof<Enrollment>
+    let mutable selectedClassSession = Unchecked.defaultof<ClassSession>
 
     let mutable sessionNumber = 1
     let mutable sessionDate = DateTimeOffset(DateTime.Today)
     let mutable isClassLocked = false
+    let mutable isClassUnlockedNotice = false
 
     // Grade inputs (strings or nullable floats for clean binding)
     let mutable midtermStr = ""
@@ -68,21 +72,29 @@ type TeacherViewModel(currentUser: UserAccount) as this =
 
     let loadClassDetails () =
         classEnrollments.Clear()
+        classSessions.Clear()
         if not (obj.ReferenceEquals(selectedClass, null)) then
-            this.IsClassLocked <- (selectedClass.Status = ClassStatus.Completed)
+            this.IsClassLocked <- (selectedClass.Status = ClassStatus.Completed && not selectedClass.IsUnlockedForEdit)
+            this.IsClassUnlockedNotice <- (selectedClass.Status = ClassStatus.Completed && selectedClass.IsUnlockedForEdit)
             for e in BusinessService.getEnrollmentsByClass selectedClass.Id do
                 classEnrollments.Add(e)
+            for cs in BusinessService.getClassSessions selectedClass.Id do
+                classSessions.Add(cs)
             loadAttendance()
         else
             this.IsClassLocked <- false
+            this.IsClassUnlockedNotice <- false
             attendanceRows.Clear()
 
     let loadClasses () =
         myClasses.Clear()
+        weeklySessions.Clear()
         match currentUser.LinkedTeacherId with
         | Some tid ->
             for c in BusinessService.getClassesForTeacher tid do
                 myClasses.Add(c)
+            for ws in BusinessService.getSessionsForTeacher tid do
+                weeklySessions.Add(ws)
             if myClasses.Count > 0 then
                 this.SelectedClass <- myClasses.[0]
         | None -> ()
@@ -105,14 +117,32 @@ type TeacherViewModel(currentUser: UserAccount) as this =
             this.SetProperty(&activeSection, v) |> ignore
             this.OnPropertyChanged("IsAttendanceSection")
             this.OnPropertyChanged("IsGradingSection")
+            this.OnPropertyChanged("IsScheduleSection")
 
     member _.IsAttendanceSection = activeSection = "attendance"
     member _.IsGradingSection = activeSection = "grading"
+    member _.IsScheduleSection = activeSection = "schedule"
 
     member _.MyClasses = myClasses
     member _.ClassEnrollments = classEnrollments
     member _.AttendanceRows = attendanceRows
+    member _.ClassSessions = classSessions
+    member _.WeeklySessions = weeklySessions
     member _.AttendanceStatuses = AttendanceStatus.all |> Array.ofList
+
+    member _.SelectedClassSession
+        with get () = selectedClassSession
+        and set v =
+            this.SetProperty(&selectedClassSession, v) |> ignore
+            if not (obj.ReferenceEquals(v, null)) then
+                this.SessionNumber <- v.SessionNumber
+                match DateTime.TryParse(v.SessionDate) with
+                | true, d -> this.SessionDate <- DateTimeOffset(d)
+                | _ -> ()
+
+    member _.IsClassUnlockedNotice
+        with get () = isClassUnlockedNotice
+        and set v = this.SetProperty(&isClassUnlockedNotice, v) |> ignore
 
     member _.IsClassLocked
         with get () = isClassLocked

@@ -12,6 +12,7 @@ type StudentViewModel(currentUser: UserAccount) as this =
     let myReceipts = ObservableCollection<PaymentReceipt>()
     let openClasses = ObservableCollection<ClassInfo>()
     let myRequests = ObservableCollection<TransferRequest>()
+    let mySessions = ObservableCollection<ClassSession>()
 
     let mutable selectedOpenClass = Unchecked.defaultof<ClassInfo>
     let mutable selectedFromEnrollment = Unchecked.defaultof<Enrollment>
@@ -29,6 +30,7 @@ type StudentViewModel(currentUser: UserAccount) as this =
         myReceipts.Clear()
         openClasses.Clear()
         myRequests.Clear()
+        mySessions.Clear()
 
         for c in BusinessService.getClasses() |> List.filter (fun x -> x.Status <> ClassStatus.Completed) do
             openClasses.Add(c)
@@ -39,6 +41,7 @@ type StudentViewModel(currentUser: UserAccount) as this =
             for a in BusinessService.getAttendanceHistoryForStudent sid do myAttendances.Add(a)
             for p in BusinessService.getReceiptsForStudent sid do myReceipts.Add(p)
             for r in BusinessService.getTransferRequests() |> List.filter (fun x -> x.StudentId = sid) do myRequests.Add(r)
+            for cs in BusinessService.getSessionsForStudent sid do mySessions.Add(cs)
         | None -> ()
 
         if openClasses.Count > 0 then this.SelectedOpenClass <- openClasses.[0]
@@ -55,15 +58,18 @@ type StudentViewModel(currentUser: UserAccount) as this =
             this.SetProperty(&activeSection, v) |> ignore
             this.OnPropertyChanged("IsStudySection")
             this.OnPropertyChanged("IsTuitionSection")
+            this.OnPropertyChanged("IsScheduleSection")
 
     member _.IsStudySection = activeSection = "study"
     member _.IsTuitionSection = activeSection = "tuition"
+    member _.IsScheduleSection = activeSection = "schedule"
 
     member _.MyEnrollments = myEnrollments
     member _.MyAttendances = myAttendances
     member _.MyReceipts = myReceipts
     member _.OpenClasses = openClasses
     member _.MyRequests = myRequests
+    member _.MySessions = mySessions
     member _.RequestTypes = [| "Chuyển lớp"; "Bảo lưu" |]
 
     member _.SelectedOpenClass with get () = selectedOpenClass and set v = this.SetProperty(&selectedOpenClass, v) |> ignore
