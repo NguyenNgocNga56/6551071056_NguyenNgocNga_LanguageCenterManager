@@ -1563,14 +1563,23 @@ JOIN Teachers t ON c.TeacherId = t.Id
 
     // ======================== REPORTS & STATISTICS ========================
 
-    let getRevenueReportByCourse () : RevenueByCourseRow list =
+    let getRevenueReportByCourseFiltered (fromDateOpt: DateTime option) (toDateOpt: DateTime option) : RevenueByCourseRow list =
         let courses = getCourses true
         let classes = getClasses()
-        let enrollments = getEnrollments()
+        let inRange (dateStr: string) =
+            match DateTime.TryParse(dateStr) with
+            | false, _ -> true
+            | true, dt ->
+                let okFrom = match fromDateOpt with Some f -> dt.Date >= f.Date | None -> true
+                let okTo = match toDateOpt with Some t -> dt.Date <= t.Date | None -> true
+                okFrom && okTo
+        let enrollments =
+            getEnrollments()
+            |> List.filter (fun e -> e.Status <> EnrollmentStatus.Transferred && inRange e.EnrolledAt)
         courses
         |> List.map (fun co ->
             let coClasses = classes |> List.filter (fun c -> c.CourseId = co.Id)
-            let coEnrs = enrollments |> List.filter (fun e -> e.CourseId = co.Id && e.Status <> EnrollmentStatus.Transferred)
+            let coEnrs = enrollments |> List.filter (fun e -> e.CourseId = co.Id)
             {
                 CourseName = co.Name
                 ClassCount = coClasses.Length
@@ -1581,6 +1590,9 @@ JOIN Teachers t ON c.TeacherId = t.Id
                 PassCount = coEnrs |> List.filter (fun e -> e.IsPassed = Some true) |> List.length
                 FailCount = coEnrs |> List.filter (fun e -> e.IsPassed = Some false) |> List.length
             })
+
+    let getRevenueReportByCourse () : RevenueByCourseRow list =
+        getRevenueReportByCourseFiltered None None
 
     // ======================== CLASS SESSIONS & TEACHER PAYROLL ========================
 

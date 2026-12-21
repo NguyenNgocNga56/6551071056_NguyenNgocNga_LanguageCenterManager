@@ -32,6 +32,10 @@ type ManagerViewModel(currentUser: UserAccount) as this =
 
     let mutable revenueSeries: ISeries[] = [||]
     let mutable xAxes: Axis[] = [||]
+    let mutable passFailSeries: ISeries[] = [||]
+    let mutable reportFromDate = DateTimeOffset(DateTime(2026, 1, 1))
+    let mutable reportToDate = DateTimeOffset(DateTime.Today.AddYears(1))
+    let mutable useDateFilter = false
 
     // Navigation & UI state
     let mutable activeSection = "dashboard"
@@ -160,7 +164,11 @@ type ManagerViewModel(currentUser: UserAccount) as this =
         let reqs = BusinessService.getTransferRequests()
         for tr in reqs do transferRequests.Add(tr)
 
-        let rep = BusinessService.getRevenueReportByCourse()
+        let rep =
+            if useDateFilter then
+                BusinessService.getRevenueReportByCourseFiltered (Some reportFromDate.DateTime) (Some reportToDate.DateTime)
+            else
+                BusinessService.getRevenueReportByCourse()
         revenueRows.Clear()
         for row in rep do revenueRows.Add(row)
 
@@ -170,6 +178,8 @@ type ManagerViewModel(currentUser: UserAccount) as this =
         let totExp = rep |> List.sumBy (fun x -> x.TotalExpected)
         let totCol = rep |> List.sumBy (fun x -> x.TotalCollected)
         let totDebt = rep |> List.sumBy (fun x -> x.TotalDebt)
+        let totPass = rep |> List.sumBy (fun x -> x.PassCount)
+        let totFail = rep |> List.sumBy (fun x -> x.FailCount)
         this.TotalExpectedStr <- sprintf "%s đ" (totExp.ToString("N0"))
         this.TotalCollectedStr <- sprintf "%s đ" (totCol.ToString("N0"))
         this.TotalDebtStr <- sprintf "%s đ" (totDebt.ToString("N0"))
@@ -185,6 +195,10 @@ type ManagerViewModel(currentUser: UserAccount) as this =
         let s2 = ColumnSeries<float>(Name = "Công nợ (Triệu đ)", Values = debtVals) :> ISeries
         this.RevenueSeries <- [| s1; s2 |]
         this.XAxes <- [| Axis(Labels = names) |]
+
+        let pPass = PieSeries<int>(Name = "Đạt", Values = [| totPass |]) :> ISeries
+        let pFail = PieSeries<int>(Name = "Chưa đạt", Values = [| totFail |]) :> ISeries
+        this.PassFailSeries <- [| pPass; pFail |]
 
         if obj.ReferenceEquals(classCourse, null) && courses.Count > 0 then this.ClassCourse <- courses.[0]
         if obj.ReferenceEquals(classTeacher, null) && allTeachers.Length > 0 then this.ClassTeacher <- allTeachers.[0]
@@ -258,6 +272,23 @@ type ManagerViewModel(currentUser: UserAccount) as this =
 
     member _.RevenueSeries with get () = revenueSeries and set v = this.SetProperty(&revenueSeries, v) |> ignore
     member _.XAxes with get () = xAxes and set v = this.SetProperty(&xAxes, v) |> ignore
+    member _.PassFailSeries with get () = passFailSeries and set v = this.SetProperty(&passFailSeries, v) |> ignore
+    member _.ReportFromDate with get () = reportFromDate and set v = this.SetProperty(&reportFromDate, v) |> ignore
+    member _.ReportToDate with get () = reportToDate and set v = this.SetProperty(&reportToDate, v) |> ignore
+
+    member _.ApplyReportFilterCommand =
+        ActionCommand(fun _ ->
+            useDateFilter <- true
+            reloadAll()
+            this.SetStatus(&statusMessage, &isErrorStatus, sprintf "Đã lọc báo cáo từ %s đến %s." (reportFromDate.ToString("dd/MM/yyyy")) (reportToDate.ToString("dd/MM/yyyy")), false)
+        )
+
+    member _.ClearReportFilterCommand =
+        ActionCommand(fun _ ->
+            useDateFilter <- false
+            reloadAll()
+            this.SetStatus(&statusMessage, &isErrorStatus, "Đang hiển thị toàn bộ thời gian.", false)
+        )
 
     member _.StatusMessage = statusMessage
     member _.IsErrorStatus = isErrorStatus
