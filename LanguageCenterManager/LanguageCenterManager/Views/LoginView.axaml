@@ -9,7 +9,7 @@
                 BoxShadow="0 16 40 0 #40000000">
             <StackPanel Spacing="14">
                 <StackPanel Spacing="4" HorizontalAlignment="Center" Margin="0,0,0,6">
-                    <TextBlock Text="ANTIGRAVITY EDU" FontSize="12" FontWeight="Bold" Foreground="#2563EB" HorizontalAlignment="Center" LetterSpacing="1.2" />
+                    <TextBlock Text="LaCeMa EDU" FontSize="12" FontWeight="Bold" Foreground="#2563EB" HorizontalAlignment="Center" LetterSpacing="1.2" />
                     <TextBlock Text="Đăng nhập Hệ thống" FontSize="22" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Center" IsVisible="{Binding IsLoginMode}" />
                     <TextBlock Text="Khôi phục Mật khẩu" FontSize="22" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Center" IsVisible="{Binding IsForgotMode}" />
                     <TextBlock Text="Quản lý Hoạt động Đào tạo Trung tâm Ngoại ngữ" FontSize="12.5" Foreground="#64748B" HorizontalAlignment="Center" />

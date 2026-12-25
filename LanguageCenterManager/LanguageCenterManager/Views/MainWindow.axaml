@@ -18,7 +18,7 @@
             <DockPanel>
                 <!-- Brand -->
                 <StackPanel DockPanel.Dock="Top" Margin="18,18,18,12" Spacing="4">
-                    <TextBlock Text="LG-CM EDU" Foreground="#38BDF8" FontWeight="Bold" FontSize="15" LetterSpacing="0.8" />
+                    <TextBlock Text="LaCeMa EDU" Foreground="#38BDF8" FontWeight="Bold" FontSize="15" LetterSpacing="0.8" />
                     <TextBlock Text="Quản lý Trung tâm Ngoại ngữ" Foreground="#94A3B8" FontSize="11" />
                 </StackPanel>
 
